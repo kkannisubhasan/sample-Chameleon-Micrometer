@@ -107,6 +107,7 @@
         lastClick: null,
       },
       nodes: [],
+      selectedNodeId: null,
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),
     };
 
@@ -171,6 +172,7 @@
       state.deliveredMarbles = 0;
       state.targetMarbles = defaultTargetMarbles;
       state.confirmCount = 0;
+      state.selectedNodeId = null;
       state.input.rotationAxis = 0;
       state.input.lastClick = null;
       resetMotes();
@@ -235,6 +237,7 @@
         running: state.running,
         moteCount: state.motes.length,
         nodeCount: Array.isArray(state.nodes) ? state.nodes.length : 0,
+        selectedNodeId: state.selectedNodeId,
         input: { ...state.input },
       };
     }

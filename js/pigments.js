@@ -224,10 +224,32 @@
       charge: clampNumber(rawCharge, minCharge, maxCharge),
       minCharge,
       maxCharge,
+      railId: typeof input.railId === "string" && input.railId.trim() ? input.railId.trim() : null,
+      connections: normalizeConnections(input.connections, typeof input.id === "string" ? input.id.trim() : ""),
       locked: Boolean(input.locked),
     };
 
     return node;
+  }
+
+  function normalizeConnections(list, selfId) {
+    if (!Array.isArray(list)) {
+      return [];
+    }
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      if (typeof item !== "string") {
+        continue;
+      }
+      const id = item.trim();
+      if (!id || id === selfId || seen.has(id)) {
+        continue;
+      }
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
   }
 
   function createNodesFromLayout(layoutNodes, options) {
@@ -283,8 +305,88 @@
       chargeRatio,
       minCharge,
       maxCharge,
+      railId: typeof node.railId === "string" ? node.railId : null,
+      connections: Array.isArray(node.connections) ? [...node.connections] : [],
       locked: Boolean(node.locked),
     };
+  }
+
+  function getNodeById(nodes, nodeId) {
+    if (!Array.isArray(nodes) || typeof nodeId !== "string") {
+      return null;
+    }
+    return nodes.find((n) => n && n.id === nodeId) || null;
+  }
+
+  function getConnectedNodes(nodes, nodeId) {
+    const source = getNodeById(nodes, nodeId);
+    if (!source || !Array.isArray(source.connections)) {
+      return [];
+    }
+    const result = [];
+    for (const targetId of source.connections) {
+      const target = getNodeById(nodes, targetId);
+      if (target) {
+        result.push(target);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Returns deduplicated undirected edges between related nodes for vine rendering.
+   */
+  function getNodeConnections(nodes) {
+    if (!Array.isArray(nodes)) {
+      return [];
+    }
+    const seen = new Set();
+    const edges = [];
+    const byId = new Map();
+    for (const n of nodes) {
+      if (n && typeof n.id === "string") {
+        byId.set(n.id, n);
+      }
+    }
+    for (const n of nodes) {
+      if (!n || !Array.isArray(n.connections)) {
+        continue;
+      }
+      for (const targetId of n.connections) {
+        const target = byId.get(targetId);
+        if (!target || target.id === n.id) {
+          continue;
+        }
+        const key = n.id < target.id ? `${n.id}::${target.id}` : `${target.id}::${n.id}`;
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        edges.push({ key, fromId: n.id, toId: target.id, from: n, to: target });
+      }
+    }
+    return edges;
+  }
+
+  /**
+   * Logical hit-test helper for selecting a node with pointer/mouse coordinates.
+   */
+  function findNodeAtPoint(nodes, x, y, hitPadding) {
+    if (!Array.isArray(nodes) || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return null;
+    }
+    const pad = Number.isFinite(hitPadding) ? hitPadding : 6;
+    for (let i = nodes.length - 1; i >= 0; i -= 1) {
+      const n = nodes[i];
+      if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.y)) {
+        continue;
+      }
+      const r = (Number.isFinite(n.radius) ? n.radius : 24) + pad;
+      if (Math.hypot(x - n.x, y - n.y) <= r) {
+        return n;
+      }
+    }
+    return null;
   }
 
   /* ------------------------------------------------------------------------ */
@@ -730,6 +832,10 @@
     getNodePigment,
     getNodeCharge,
     getNodeState,
+    getNodeById,
+    getConnectedNodes,
+    getNodeConnections,
+    findNodeAtPoint,
     setNodePigment,
     shiftNodePigment,
     setNodeCharge,

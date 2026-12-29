@@ -70,6 +70,8 @@
         radius: nodeR,
         pigmentId: "pigment_green",
         initialCharge: 0,
+        railId: "rail_top",
+        connections: Object.freeze(["P2", "P3"]),
       }),
       Object.freeze({
         id: "P2",
@@ -79,6 +81,8 @@
         radius: nodeR,
         pigmentId: "pigment_blue",
         initialCharge: 25,
+        railId: "rail_top",
+        connections: Object.freeze(["P1", "P4"]),
       }),
       Object.freeze({
         id: "P3",
@@ -88,6 +92,8 @@
         radius: nodeR,
         pigmentId: "pigment_yellow",
         initialCharge: 50,
+        railId: "rail_bottom",
+        connections: Object.freeze(["P1", "P4"]),
       }),
       Object.freeze({
         id: "P4",
@@ -97,6 +103,8 @@
         radius: nodeR,
         pigmentId: "pigment_violet",
         initialCharge: 75,
+        railId: "rail_bottom",
+        connections: Object.freeze(["P2", "P3"]),
       }),
     ]);
 

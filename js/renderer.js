@@ -806,7 +806,70 @@
       ctx.restore();
     }
 
-    function drawPigmentNodeMarkers(layoutNodes, stateNodes) {
+    function drawVineConnections(stateNodes, selectedNodeId) {
+      if (!CM.pigments || !Array.isArray(stateNodes) || stateNodes.length === 0) {
+        return;
+      }
+      const edges = CM.pigments.getNodeConnections(stateNodes);
+      if (edges.length === 0) {
+        return;
+      }
+
+      ctx.save();
+      ctx.lineCap = "round";
+
+      for (const edge of edges) {
+        const isHighlighted =
+          Boolean(selectedNodeId) &&
+          (edge.fromId === selectedNodeId || edge.toId === selectedNodeId);
+        const mx = (edge.from.x + edge.to.x) / 2;
+        const my = (edge.from.y + edge.to.y) / 2;
+        const dx = edge.to.x - edge.from.x;
+        const dy = edge.to.y - edge.from.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const curveOffset = Math.abs(dy) > Math.abs(dx) ? 20 : -14;
+        const cpX = mx + nx * curveOffset;
+        const cpY = my + ny * curveOffset;
+
+        // Soft glow for vines connected to the selected node
+        if (isHighlighted) {
+          ctx.strokeStyle = "rgba(255, 212, 92, 0.34)";
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(edge.from.x, edge.from.y);
+          ctx.quadraticCurveTo(cpX, cpY, edge.to.x, edge.to.y);
+          ctx.stroke();
+        }
+
+        // Base woody vine strand
+        ctx.strokeStyle = isHighlighted ? "#67d972" : "rgba(42, 112, 74, 0.72)";
+        ctx.lineWidth = isHighlighted ? 4.2 : 3;
+        ctx.beginPath();
+        ctx.moveTo(edge.from.x, edge.from.y);
+        ctx.quadraticCurveTo(cpX, cpY, edge.to.x, edge.to.y);
+        ctx.stroke();
+
+        // Small decorative vine leaf accents near curve midpoint
+        const lx = 0.25 * edge.from.x + 0.5 * cpX + 0.25 * edge.to.x;
+        const ly = 0.25 * edge.from.y + 0.5 * cpY + 0.25 * edge.to.y;
+        const tangent = Math.atan2(edge.to.y - edge.from.y, edge.to.x - edge.from.x);
+        drawPointedLeaf(
+          lx,
+          ly,
+          isHighlighted ? 14 : 11,
+          isHighlighted ? 5.5 : 4.2,
+          tangent - 0.85,
+          isHighlighted ? "#a7e055" : "#3f9c58",
+          null
+        );
+      }
+
+      ctx.restore();
+    }
+
+    function drawPigmentNodeMarkers(layoutNodes, stateNodes, selectedNodeId) {
       const nodeMap = new Map();
       if (Array.isArray(stateNodes)) {
         for (const sn of stateNodes) {
@@ -816,9 +879,19 @@
         }
       }
 
+      const connectedSet = new Set();
+      if (selectedNodeId && CM.pigments && Array.isArray(stateNodes)) {
+        const neighbors = CM.pigments.getConnectedNodes(stateNodes, selectedNodeId);
+        for (const nb of neighbors) {
+          connectedSet.add(nb.id);
+        }
+      }
+
       ctx.save();
       for (const spec of layoutNodes) {
         const live = nodeMap.get(spec.id) || spec;
+        const isSelected = Boolean(selectedNodeId) && spec.id === selectedNodeId;
+        const isNeighbor = !isSelected && connectedSet.has(spec.id);
         const pigment =
           CM.pigments && typeof CM.pigments.getPigmentById === "function"
             ? CM.pigments.getPigmentById(live.pigmentId)
@@ -832,6 +905,28 @@
         const minC = Number.isFinite(live.minCharge) ? live.minCharge : 0;
         const maxC = Number.isFinite(live.maxCharge) ? live.maxCharge : 100;
         const ratio = maxC > minC ? Math.min(Math.max((charge - minC) / (maxC - minC), 0), 1) : 0;
+
+        // Selection / connected-neighbor highlight rings
+        if (isSelected) {
+          ctx.fillStyle = "rgba(255, 212, 92, 0.16)";
+          ctx.beginPath();
+          ctx.arc(spec.x, spec.y, spec.radius + 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#ffd45c";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(spec.x, spec.y, spec.radius + 11, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (isNeighbor) {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = "rgba(167, 224, 85, 0.85)";
+          ctx.lineWidth = 2.25;
+          ctx.beginPath();
+          ctx.arc(spec.x, spec.y, spec.radius + 10, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
         // Dark socket backdrop
         ctx.fillStyle = "rgba(8, 28, 23, 0.94)";
@@ -863,8 +958,8 @@
         }
 
         // Pigment ring
-        ctx.strokeStyle = tint;
-        ctx.lineWidth = 2.25;
+        ctx.strokeStyle = isSelected ? "#fff8e8" : tint;
+        ctx.lineWidth = isSelected ? 3 : 2.25;
         ctx.beginPath();
         ctx.arc(spec.x, spec.y, spec.radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -883,8 +978,8 @@
         ctx.textBaseline = "alphabetic";
 
         // Separate label (node id + charge readout)
-        drawMarkerTag(spec.label, spec.x, spec.y - spec.radius - 10, tint);
-        drawMarkerTag(`${Math.round(charge)}%`, spec.x, spec.y + spec.radius + 17, "#ffd45c");
+        drawMarkerTag(spec.label, spec.x, spec.y - spec.radius - 13, isSelected ? "#ffd45c" : tint);
+        drawMarkerTag(`${Math.round(charge)}%`, spec.x, spec.y + spec.radius + 19, "#ffd45c");
       }
       ctx.restore();
     }
@@ -1175,10 +1270,11 @@
         ctx.stroke();
 
         if (config.showLayoutMarkers) {
-          // Draw order: rails -> bridges -> nodes/starts/destinations -> eyes -> legend
+          // Draw order: rails -> bridges -> vines -> nodes/starts/destinations -> eyes -> legend
           drawRailMarkers(layout.rails);
           drawBridgeMarkers(layout.bridges);
-          drawPigmentNodeMarkers(layout.pigmentNodes, state && state.nodes);
+          drawVineConnections(state && state.nodes, state && state.selectedNodeId);
+          drawPigmentNodeMarkers(layout.pigmentNodes, state && state.nodes, state && state.selectedNodeId);
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
           drawPredatorEyeMarkers(layout.predatorEyes);

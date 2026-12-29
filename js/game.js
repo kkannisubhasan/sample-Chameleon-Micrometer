@@ -235,10 +235,25 @@
         return null;
       }
 
-      // Only active PLAYING accepts gameplay confirmation edges
-      if (snapshot.actions.confirm && manager.isGameplayUpdateAllowed(state.screen)) {
-        state.confirmCount += 1;
-        commitMicrometerAdjustment();
+      // Only active PLAYING accepts gameplay confirmation and node selection edges
+      if (manager.isGameplayUpdateAllowed(state.screen)) {
+        if (snapshot.pointer.justPressed && CM.pigments && Array.isArray(state.nodes)) {
+          const hitNode = CM.pigments.findNodeAtPoint(
+            state.nodes,
+            snapshot.pointer.x,
+            snapshot.pointer.y,
+            6
+          );
+          if (hitNode) {
+            state.selectedNodeId = hitNode.id;
+          } else if (layout && snapshot.pointer.y <= layout.networkArea.y + layout.networkArea.height) {
+            state.selectedNodeId = null;
+          }
+        }
+        if (snapshot.actions.confirm) {
+          state.confirmCount += 1;
+          commitMicrometerAdjustment();
+        }
       }
 
       input.endFrame();
@@ -428,6 +443,23 @@
         const match = state.nodes.find((n) => n.id === nodeId);
         return match ? CM.pigments.getNodeState(match) : null;
       },
+      selectNode: (nodeId) => {
+        if (!Array.isArray(state.nodes) || !CM.pigments) {
+          return false;
+        }
+        const match = CM.pigments.getNodeById(state.nodes, nodeId);
+        if (!match) {
+          return false;
+        }
+        state.selectedNodeId = match.id;
+        render();
+        return true;
+      },
+      clearNodeSelection: () => {
+        state.selectedNodeId = null;
+        render();
+      },
+      getSelectedNodeId: () => state.selectedNodeId,
       setScore: (v) => {
         const next = manager.setScore(v);
         ui.updateHUD(manager.getSnapshot());
