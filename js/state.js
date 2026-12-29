@@ -109,6 +109,7 @@
       nodes: [],
       rails: [],
       bridges: [],
+      routes: [],
       marbles: [],
       railValidation: null,
       selectedNodeId: null,

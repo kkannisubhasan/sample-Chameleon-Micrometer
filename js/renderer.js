@@ -1318,6 +1318,33 @@
       ctx.restore();
     }
 
+    function drawRouteConnections(routes) {
+      if (!Array.isArray(routes) || routes.length === 0) {
+        return;
+      }
+      ctx.save();
+      ctx.lineCap = "round";
+      for (const route of routes) {
+        if (!Array.isArray(route.waypoints) || route.waypoints.length < 2) {
+          continue;
+        }
+        const isOpen = route.valid === true;
+        ctx.strokeStyle = isOpen ? "rgba(56, 211, 111, 0.42)" : "rgba(251, 113, 133, 0.42)";
+        ctx.lineWidth = isOpen ? 3 : 2.5;
+        if (!isOpen) {
+          ctx.setLineDash([6, 6]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(route.waypoints[0].x, route.waypoints[0].y);
+        for (let i = 1; i < route.waypoints.length; i += 1) {
+          ctx.lineTo(route.waypoints[i].x, route.waypoints[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
     function drawLayoutLegend(legend, networkArea) {
       ctx.save();
       const itemCount = legend.length;
@@ -1421,6 +1448,7 @@
           );
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
+          drawRouteConnections(state && state.routes);
           drawMarbles(state && state.marbles);
           drawPredatorEyeMarkers(layout.predatorEyes);
           drawLayoutLegend(layout.legend, net);

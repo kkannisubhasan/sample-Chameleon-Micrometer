@@ -30,6 +30,9 @@
       if (CM.bridges && Array.isArray(state.bridges)) {
         CM.bridges.evaluateAllBridges(state.bridges, state.railValidation);
       }
+      if (CM.routes && Array.isArray(state.routes)) {
+        CM.routes.evaluateAllRoutes(state.routes, state.bridges);
+      }
       return state.railValidation;
     }
 
@@ -42,6 +45,9 @@
       }
       if (layout && CM.bridges && typeof CM.bridges.createBridgesFromLayout === "function") {
         state.bridges = CM.bridges.createBridgesFromLayout(layout.bridges);
+      }
+      if (layout && CM.routes && typeof CM.routes.createRoutesFromLayout === "function") {
+        state.routes = CM.routes.createRoutesFromLayout(layout);
       }
       if (layout && CM.marbles && typeof CM.marbles.createMarblesFromLayout === "function") {
         state.marbles = CM.marbles.createMarblesFromLayout(layout.marbleStarts, layout.destinations);
@@ -234,6 +240,9 @@
           CM.bridges.applyCalibrationToBridge(bridge, committed.calibrationValue);
         }
         CM.bridges.evaluateAllBridges(state.bridges, state.railValidation);
+      }
+      if (CM.routes && Array.isArray(state.routes)) {
+        CM.routes.evaluateAllRoutes(state.routes, state.bridges);
       }
       return state.confirmedCalibration;
     }
@@ -506,11 +515,15 @@
       getSelectedNodeId: () => state.selectedNodeId,
       getRails: () => (Array.isArray(state.rails) ? state.rails.map((r) => ({ ...r, nodeIds: [...r.nodeIds] })) : []),
       getBridges: () => (Array.isArray(state.bridges) ? state.bridges.map((b) => ({ ...b })) : []),
+      getRoutes: () => (Array.isArray(state.routes) ? state.routes.map((r) => ({ ...r, bridgeIds: [...r.bridgeIds], blockedBridgeIds: [...r.blockedBridgeIds] })) : []),
       getMarbles: () => (Array.isArray(state.marbles) ? state.marbles.map((m) => ({ ...m })) : []),
       launchMarbles: (speed) => {
         if (CM.marbles && Array.isArray(state.marbles)) {
           for (const m of state.marbles) {
-            CM.marbles.launchMarble(m, speed);
+            const route = CM.routes ? CM.routes.getRouteForMarble(state.routes, m) : null;
+            if (!route || CM.routes.canTraverseRoute(route, state.bridges).valid) {
+              CM.marbles.launchMarble(m, speed);
+            }
           }
           render();
         }
