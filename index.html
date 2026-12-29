@@ -132,27 +132,46 @@
           <div class="hud-strip" aria-label="Game status">
             <div class="hud-item">
               <span class="hud-label">Level</span>
-              <span id="hudLevel" class="hud-value">1/3</span>
+              <span id="hudLevel" class="hud-value">-</span>
             </div>
             <div class="hud-item">
-              <span class="hud-label">Score</span>
-              <span id="hudScore" class="hud-value">0</span>
+              <span class="hud-label">Pigment</span>
+              <span id="hudPigment" class="hud-value">-</span>
             </div>
             <div class="hud-item">
-              <span class="hud-label">Time</span>
-              <span id="hudTime" class="hud-value">0:00.0</span>
+              <span class="hud-label">Node</span>
+              <span id="hudNode" class="hud-value">None</span>
             </div>
             <div class="hud-item">
-              <span class="hud-label">Danger</span>
-              <span id="hudDanger" class="hud-value hud-danger">0%</span>
+              <span class="hud-label">Rails</span>
+              <span id="hudRails" class="hud-value hud-ok">-</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">Bridges</span>
+              <span id="hudBridges" class="hud-value hud-ok">-</span>
             </div>
             <div class="hud-item">
               <span class="hud-label">Marbles</span>
-              <span id="hudMarbles" class="hud-value">0/2</span>
+              <span id="hudMarbles" class="hud-value">-</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">Time</span>
+              <span id="hudTime" class="hud-value">-</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">Danger</span>
+              <span id="hudDanger" class="hud-value hud-danger">-</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">Score</span>
+              <span id="hudScore" class="hud-value">-</span>
             </div>
           </div>
 
           <div class="stage-controls">
+            <button id="stageRestartButton" class="btn btn-secondary" type="button">
+              Restart
+            </button>
             <button id="pauseButton" class="btn btn-secondary" type="button">
               Pause
             </button>

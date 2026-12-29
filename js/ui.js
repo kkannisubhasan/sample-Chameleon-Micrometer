@@ -39,6 +39,7 @@
       toggleMarkersInput: document.getElementById("toggleMarkersInput"),
       levelGrid: document.getElementById("levelGrid"),
       pauseButton: document.getElementById("pauseButton"),
+      stageRestartButton: document.getElementById("stageRestartButton"),
       backButton: document.getElementById("backButton"),
       resumeButton: document.getElementById("resumeButton"),
       restartButton: document.getElementById("restartButton"),
@@ -51,6 +52,10 @@
       playAgainButton: document.getElementById("playAgainButton"),
       gameWonMenuButton: document.getElementById("gameWonMenuButton"),
       hudLevel: document.getElementById("hudLevel"),
+      hudPigment: document.getElementById("hudPigment"),
+      hudNode: document.getElementById("hudNode"),
+      hudRails: document.getElementById("hudRails"),
+      hudBridges: document.getElementById("hudBridges"),
       hudScore: document.getElementById("hudScore"),
       hudTime: document.getElementById("hudTime"),
       hudDanger: document.getElementById("hudDanger"),
@@ -153,6 +158,10 @@
       const marblesText = `${snapshot.deliveredMarbles}/${snapshot.targetMarbles}`;
 
       setText(el.hudLevel, levelText);
+      setText(el.hudPigment, snapshot.selectedPigmentName || "None");
+      setText(el.hudNode, snapshot.selectedNodeId || "None");
+      setText(el.hudRails, snapshot.railsValid === false ? "CONFLICT" : "VALID");
+      setText(el.hudBridges, snapshot.bridgeStatus || "READY");
       setText(el.hudScore, scoreText);
       setText(el.hudTime, timeText);
       setText(el.hudDanger, dangerText);
@@ -198,6 +207,7 @@
 
       // Disable header stage buttons whenever a modal outcome/pause dialog is open
       const modalOpen = !isPlaying;
+      if (el.stageRestartButton) el.stageRestartButton.disabled = modalOpen;
       el.pauseButton.disabled = modalOpen;
       el.backButton.disabled = modalOpen;
 
@@ -227,6 +237,7 @@
       [el.levelGrid, onLevelGridClick],
       [el.toggleMarkersInput, onToggleMarkers],
       [el.pauseButton, onPauseClick],
+      [el.stageRestartButton, onRestartClick],
       [el.backButton, onMenuClick],
       [el.resumeButton, onResumeClick],
       [el.restartButton, onRestartClick],

@@ -112,9 +112,25 @@
       onReturnToMenu: () => returnToMenu(),
     });
 
+    function getHudSnapshot() {
+      const base = manager.getSnapshot();
+      const dialPigment = micrometer ? micrometer.getSelectedPigment() : null;
+      const bridgeList = Array.isArray(state.bridges) ? state.bridges : [];
+      const anyBlocked = bridgeList.some((b) => b.status === "blocked");
+      const anyMisaligned = bridgeList.some((b) => b.status === "misaligned");
+      const bridgeStatus = anyBlocked ? "BLOCKED" : anyMisaligned ? "MISALIGNED" : "READY";
+
+      return {
+        ...base,
+        selectedPigmentName: dialPigment ? dialPigment.name : "None",
+        railsValid: state.railValidation ? state.railValidation.valid : true,
+        bridgeStatus,
+      };
+    }
+
     function syncUI() {
       ui.setScreen(state.screen);
-      ui.updateHUD(manager.getSnapshot());
+      ui.updateHUD(getHudSnapshot());
     }
 
     /**
@@ -437,7 +453,7 @@
       }
 
       if (state.screen === STATES.PLAYING) {
-        ui.updateHUD(manager.getSnapshot());
+        ui.updateHUD(getHudSnapshot());
       }
     }
 

@@ -414,6 +414,14 @@ kbd {
   color: #fb7185;
 }
 
+.hud-ok {
+  color: var(--leaf-lime);
+}
+
+.hud-warn {
+  color: #fb923c;
+}
+
 /* Shared Modal Overlays (PAUSED, LEVEL_COMPLETE, GAME_OVER, GAME_WON) */
 .modal-overlay {
   display: flex;
