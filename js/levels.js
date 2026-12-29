@@ -86,19 +86,22 @@
       number: 3,
       name: "Emerald Gauntlet",
       nodes: Object.freeze([
-        Object.freeze({ id: "P1", label: "P1", x: 448, y: 200, radius: 24, pigmentId: "pigment_blue", initialCharge: 10, railId: "rail_top", connections: ["P2", "P3"] }),
-        Object.freeze({ id: "P2", label: "P2", x: 832, y: 200, radius: 24, pigmentId: "pigment_yellow", initialCharge: 40, railId: "rail_top", connections: ["P1", "P4"] }),
-        Object.freeze({ id: "P3", label: "P3", x: 448, y: 392, radius: 24, pigmentId: "pigment_violet", initialCharge: 20, railId: "rail_bottom", connections: ["P1", "P4"] }),
-        Object.freeze({ id: "P4", label: "P4", x: 832, y: 392, radius: 24, pigmentId: "pigment_green", initialCharge: 80, railId: "rail_bottom", connections: ["P2", "P3"] }),
+        Object.freeze({ id: "P1", label: "P1", x: 420, y: 200, radius: 22, pigmentId: "pigment_blue", initialCharge: 25, railId: "rail_top", connections: ["P2", "P3"] }),
+        Object.freeze({ id: "P2", label: "P2", x: 860, y: 200, radius: 22, pigmentId: "pigment_yellow", initialCharge: 25, railId: "rail_top", connections: ["P1", "P4"] }),
+        Object.freeze({ id: "P3", label: "P3", x: 420, y: 296, radius: 22, pigmentId: "pigment_green", initialCharge: 50, railId: "rail_mid", connections: ["P1", "P5"] }),
+        Object.freeze({ id: "P4", label: "P4", x: 860, y: 296, radius: 22, pigmentId: "pigment_violet", initialCharge: 75, railId: "rail_mid", connections: ["P2", "P6"] }),
+        Object.freeze({ id: "P5", label: "P5", x: 420, y: 392, radius: 22, pigmentId: "pigment_violet", initialCharge: 60, railId: "rail_bottom", connections: ["P3", "P6"] }),
+        Object.freeze({ id: "P6", label: "P6", x: 860, y: 392, radius: 22, pigmentId: "pigment_green", initialCharge: 60, railId: "rail_bottom", connections: ["P4", "P5"] }),
       ]),
       rails: Object.freeze([
         Object.freeze({ id: "rail_top", label: "Top Rail", y: 200 }),
+        Object.freeze({ id: "rail_mid", label: "Mid Rail", y: 296 }),
         Object.freeze({ id: "rail_bottom", label: "Bottom Rail", y: 392 }),
       ]),
       bridgeTargets: Object.freeze({
         B1: Object.freeze({ targetAlignment: 0.1, targetWidth: 16, widthTolerance: 3.5, alignmentTolerance: 0.22, connectedNodeIds: ["P1", "P2"], connectedRailIds: ["rail_top"] }),
-        B2: Object.freeze({ targetAlignment: -0.1, targetWidth: 16, widthTolerance: 3.5, alignmentTolerance: 0.22, connectedNodeIds: ["P3", "P4"], connectedRailIds: ["rail_bottom"] }),
-        B3: Object.freeze({ targetAlignment: 0, targetWidth: 16, widthTolerance: 3.5, alignmentTolerance: 0.22, connectedNodeIds: ["P1", "P2", "P3", "P4"], connectedRailIds: ["rail_top", "rail_bottom"] }),
+        B2: Object.freeze({ targetAlignment: -0.1, targetWidth: 16, widthTolerance: 3.5, alignmentTolerance: 0.22, connectedNodeIds: ["P5", "P6"], connectedRailIds: ["rail_bottom"] }),
+        B3: Object.freeze({ targetAlignment: 0, targetWidth: 16, widthTolerance: 3.5, alignmentTolerance: 0.22, connectedNodeIds: ["P1", "P2", "P3", "P4", "P5", "P6"], connectedRailIds: ["rail_top", "rail_mid", "rail_bottom"] }),
       }),
       marbleStarts: Object.freeze([
         Object.freeze({ id: "S1", label: "S1", x: 256, y: 200, radius: 26 }),
@@ -108,10 +111,15 @@
         Object.freeze({ id: "D1", label: "D1", x: 1024, y: 200, radius: 28 }),
         Object.freeze({ id: "D2", label: "D2", x: 1024, y: 392, radius: 28 }),
       ]),
-      predatorTiming: Object.freeze({ hidden: 2.1, watching: 1.7, warning: 1.1, active: 1.9, dangerRate: 28 }),
+      predatorTiming: Object.freeze({ hidden: 1.9, watching: 1.5, warning: 1.0, active: 1.9, dangerRate: 28 }),
       ambientDangerRate: 2.8,
       dangerThreshold: 100,
-      completion: Object.freeze({ requiredDeliveredMarbles: 2, requireValidRails: true }),
+      hints: Object.freeze([
+        "Warning: Top (25%) & Bottom (60%) rails have duplicate charges — sequence adjustments carefully!",
+        "Resolve all rail conflicts and align bridges B1, B2 & B3 within tolerance.",
+        "Watch frequent predator eye warnings while delivering M1 & M2.",
+      ]),
+      completion: Object.freeze({ requiredDeliveredMarbles: 2, requireValidRails: true, requireValidRoute: true }),
     }),
 
     Object.freeze({
