@@ -270,6 +270,15 @@
       if (reduceAmt > 0) {
         manager.addDanger(-reduceAmt);
       }
+      // In Level 1 guided mode, confirming a valid route launches the marble automatically
+      if (state.levelConfig && state.levelConfig.id === "level_1" && CM.marbles && Array.isArray(state.marbles)) {
+        for (const m of state.marbles) {
+          const route = CM.routes ? CM.routes.getRouteForMarble(state.routes, m) : null;
+          if (m.state === CM.MARBLE_STATE.IDLE && (!route || CM.routes.canTraverseRoute(route, state.bridges).valid)) {
+            CM.marbles.launchMarble(m);
+          }
+        }
+      }
       return state.confirmedCalibration;
     }
 
@@ -358,6 +367,14 @@
           if (delivered > prevDelivered) {
             const deliveryBonus = config.dangerActions ? config.dangerActions.reduceOnMarbleDelivery : 20;
             manager.addDanger(-deliveryBonus * (delivered - prevDelivered));
+            manager.addScore(100 * (delivered - prevDelivered));
+          }
+          // Auto-complete level only when target marbles are delivered on valid rails/routes
+          const railsOk = !state.railValidation || state.railValidation.valid;
+          const routesOk = !Array.isArray(state.routes) || state.routes.every((r) => r.valid);
+          if (delivered >= state.targetMarbles && railsOk && routesOk) {
+            completeLevel();
+            return;
           }
         }
         // Ambient level tension + active predator danger

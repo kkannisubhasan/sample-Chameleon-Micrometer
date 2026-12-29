@@ -24,19 +24,23 @@
       ]),
       bridgeTargets: Object.freeze({
         B1: Object.freeze({ targetAlignment: 0, targetWidth: 16, widthTolerance: 4, alignmentTolerance: 0.28, connectedNodeIds: ["P1", "P2"], connectedRailIds: ["rail_top"] }),
-        B2: Object.freeze({ targetAlignment: 0, targetWidth: 16, widthTolerance: 4, alignmentTolerance: 0.28, connectedNodeIds: [], connectedRailIds: [] }),
-        B3: Object.freeze({ targetAlignment: 0, targetWidth: 16, widthTolerance: 4, alignmentTolerance: 0.28, connectedNodeIds: ["P1", "P2"], connectedRailIds: ["rail_top"] }),
       }),
+      activeBridgeIds: Object.freeze(["B1"]),
       marbleStarts: Object.freeze([
         Object.freeze({ id: "S1", label: "S1", x: 256, y: 200, radius: 26 }),
       ]),
       destinations: Object.freeze([
         Object.freeze({ id: "D1", label: "D1", x: 1024, y: 200, radius: 28 }),
       ]),
-      predatorTiming: Object.freeze({ hidden: 3.2, watching: 2.2, warning: 1.5, active: 1.4, dangerRate: 16 }),
-      ambientDangerRate: 1.2,
+      predatorTiming: Object.freeze({ hidden: 6.0, watching: 2.5, warning: 1.8, active: 0.9, dangerRate: 6 }),
+      ambientDangerRate: 0,
       dangerThreshold: 100,
-      completion: Object.freeze({ requiredDeliveredMarbles: 1, requireValidRails: true }),
+      hints: Object.freeze([
+        "Step 1/3: Rotate the micrometer (A/D, arrows, or drag) to preview pigment & calibration.",
+        "Step 2/3: Press Space or Enter to confirm calibration and align bridge B1.",
+        "Step 3/3: Route is valid! Marble rolls through B1 to destination D1 to complete Level 1.",
+      ]),
+      completion: Object.freeze({ requiredDeliveredMarbles: 1, requireValidRails: true, requireValidRoute: true }),
     }),
 
     Object.freeze({
@@ -164,10 +168,12 @@
       ? CM.rails.createRailsForNodes(nodes, cfg.rails)
       : [];
 
-    const bridgeSpecs = (layout && Array.isArray(layout.bridges) ? layout.bridges : []).map((b) => {
-      const override = cfg.bridgeTargets && cfg.bridgeTargets[b.id] ? cfg.bridgeTargets[b.id] : {};
-      return { ...b, ...override };
-    });
+    const bridgeSpecs = (layout && Array.isArray(layout.bridges) ? layout.bridges : [])
+      .filter((b) => !Array.isArray(cfg.activeBridgeIds) || cfg.activeBridgeIds.includes(b.id))
+      .map((b) => {
+        const override = cfg.bridgeTargets && cfg.bridgeTargets[b.id] ? cfg.bridgeTargets[b.id] : {};
+        return { ...b, ...override };
+      });
     const bridges = CM.bridges
       ? CM.bridges.createBridgesFromLayout(bridgeSpecs)
       : [];

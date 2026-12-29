@@ -1456,6 +1456,14 @@
           } else {
             drawPredatorEyeMarkers(layout.predatorEyes);
           }
+          // Step-by-step guided hint banner inside Level 1 clearing
+          if (state && state.levelConfig && Array.isArray(state.levelConfig.hints) && state.levelConfig.hints.length > 0) {
+            const stepIdx = state.deliveredMarbles > 0
+              ? 2
+              : (state.confirmCount > 0 ? 2 : (CM.micrometer && CM.micrometer.hasPendingChange() ? 1 : 0));
+            const hintText = state.levelConfig.hints[Math.min(stepIdx, state.levelConfig.hints.length - 1)];
+            drawMarkerTag(hintText, layout.networkArea.x + layout.networkArea.width / 2, layout.networkArea.y + layout.networkArea.height - 16, "#ffd45c");
+          }
           drawLayoutLegend(layout.legend, net);
         }
 
