@@ -719,11 +719,25 @@
       ctx.restore();
     }
 
-    function drawRailMarkers(rails) {
+    function drawRailMarkers(rails, railValidation) {
+      const conflictRailSet = new Set(
+        railValidation && Array.isArray(railValidation.conflictingRailIds)
+          ? railValidation.conflictingRailIds
+          : []
+      );
+      const conflictTop = conflictRailSet.has("rail_top");
+      const conflictBottom = conflictRailSet.has("rail_bottom");
+
       ctx.save();
       for (const rail of rails) {
-        // Outer dashed corridor
-        ctx.strokeStyle = "rgba(45, 212, 191, 0.24)";
+        const isBottomRail = rail.id === "R4" || rail.id === "R5a" || rail.id === "R5b" || rail.id === "R6";
+        const isConflict = isBottomRail ? conflictBottom : conflictTop;
+        const mainColor = isConflict ? "#fb7185" : P.markerRail;
+        const fillTint = isConflict ? "rgba(251, 113, 133, 0.28)" : "rgba(45, 212, 191, 0.22)";
+        const edgeTint = isConflict ? "rgba(251, 113, 133, 0.85)" : "rgba(45, 212, 191, 0.56)";
+
+        // Outer corridor
+        ctx.strokeStyle = fillTint;
         ctx.lineWidth = rail.width;
         ctx.lineCap = "butt";
         ctx.beginPath();
@@ -733,8 +747,8 @@
 
         // Crisp rail centerline guide
         ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = P.markerRail;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = mainColor;
+        ctx.lineWidth = isConflict ? 2.5 : 2;
         ctx.beginPath();
         ctx.moveTo(rail.x1, rail.y1);
         ctx.lineTo(rail.x2, rail.y2);
@@ -743,8 +757,8 @@
 
         // Rail edge guide lines
         const isHorizontal = rail.y1 === rail.y2;
-        ctx.strokeStyle = "rgba(45, 212, 191, 0.56)";
-        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = edgeTint;
+        ctx.lineWidth = isConflict ? 1.8 : 1.25;
         ctx.beginPath();
         if (isHorizontal) {
           const half = rail.width / 2;
@@ -764,7 +778,12 @@
         // Label above/beside rail
         const midX = (rail.x1 + rail.x2) / 2;
         const midY = (rail.y1 + rail.y2) / 2;
-        drawMarkerTag(rail.label, midX, midY - rail.width / 2 - 7, "rgba(45, 212, 191, 0.85)");
+        drawMarkerTag(
+          isConflict ? `${rail.label}!` : rail.label,
+          midX,
+          midY - rail.width / 2 - 7,
+          isConflict ? "#fb7185" : "rgba(45, 212, 191, 0.85)"
+        );
       }
       ctx.restore();
     }
@@ -869,7 +888,7 @@
       ctx.restore();
     }
 
-    function drawPigmentNodeMarkers(layoutNodes, stateNodes, selectedNodeId) {
+    function drawPigmentNodeMarkers(layoutNodes, stateNodes, selectedNodeId, railValidation) {
       const nodeMap = new Map();
       if (Array.isArray(stateNodes)) {
         for (const sn of stateNodes) {
@@ -878,6 +897,12 @@
           }
         }
       }
+
+      const conflictNodeSet = new Set(
+        railValidation && Array.isArray(railValidation.conflictingNodeIds)
+          ? railValidation.conflictingNodeIds
+          : []
+      );
 
       const connectedSet = new Set();
       if (selectedNodeId && CM.pigments && Array.isArray(stateNodes)) {
@@ -892,6 +917,7 @@
         const live = nodeMap.get(spec.id) || spec;
         const isSelected = Boolean(selectedNodeId) && spec.id === selectedNodeId;
         const isNeighbor = !isSelected && connectedSet.has(spec.id);
+        const isConflict = conflictNodeSet.has(spec.id);
         const pigment =
           CM.pigments && typeof CM.pigments.getPigmentById === "function"
             ? CM.pigments.getPigmentById(live.pigmentId)
@@ -906,8 +932,19 @@
         const maxC = Number.isFinite(live.maxCharge) ? live.maxCharge : 100;
         const ratio = maxC > minC ? Math.min(Math.max((charge - minC) / (maxC - minC), 0), 1) : 0;
 
-        // Selection / connected-neighbor highlight rings
-        if (isSelected) {
+        // Selection / conflict / connected-neighbor highlight rings
+        if (isConflict) {
+          ctx.fillStyle = "rgba(251, 113, 133, 0.2)";
+          ctx.beginPath();
+          ctx.arc(spec.x, spec.y, spec.radius + 14, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#fb7185";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(spec.x, spec.y, spec.radius + 12, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (isSelected) {
           ctx.fillStyle = "rgba(255, 212, 92, 0.16)";
           ctx.beginPath();
           ctx.arc(spec.x, spec.y, spec.radius + 13, 0, Math.PI * 2);
@@ -978,8 +1015,18 @@
         ctx.textBaseline = "alphabetic";
 
         // Separate label (node id + charge readout)
-        drawMarkerTag(spec.label, spec.x, spec.y - spec.radius - 13, isSelected ? "#ffd45c" : tint);
-        drawMarkerTag(`${Math.round(charge)}%`, spec.x, spec.y + spec.radius + 19, "#ffd45c");
+        drawMarkerTag(
+          isConflict ? `${spec.label} !` : spec.label,
+          spec.x,
+          spec.y - spec.radius - 13,
+          isConflict ? "#fb7185" : isSelected ? "#ffd45c" : tint
+        );
+        drawMarkerTag(
+          `${Math.round(charge)}%`,
+          spec.x,
+          spec.y + spec.radius + 19,
+          isConflict ? "#fb7185" : "#ffd45c"
+        );
       }
       ctx.restore();
     }
@@ -1271,10 +1318,15 @@
 
         if (config.showLayoutMarkers) {
           // Draw order: rails -> bridges -> vines -> nodes/starts/destinations -> eyes -> legend
-          drawRailMarkers(layout.rails);
+          drawRailMarkers(layout.rails, state && state.railValidation);
           drawBridgeMarkers(layout.bridges);
           drawVineConnections(state && state.nodes, state && state.selectedNodeId);
-          drawPigmentNodeMarkers(layout.pigmentNodes, state && state.nodes, state && state.selectedNodeId);
+          drawPigmentNodeMarkers(
+            layout.pigmentNodes,
+            state && state.nodes,
+            state && state.selectedNodeId,
+            state && state.railValidation
+          );
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
           drawPredatorEyeMarkers(layout.predatorEyes);

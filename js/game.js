@@ -20,10 +20,24 @@
     const micrometer = micrometerComponent || null;
     const layout = puzzleLayout || null;
 
+    function refreshRailValidation() {
+      if (CM.rails && Array.isArray(state.rails) && Array.isArray(state.nodes)) {
+        CM.rails.syncRailOccupancy(state.rails, state.nodes);
+        state.railValidation = CM.rails.validateAllRails(state.rails, state.nodes);
+      } else {
+        state.railValidation = { valid: true, railResults: [], conflictingRailIds: [], conflictingNodeIds: [] };
+      }
+      return state.railValidation;
+    }
+
     function resetNodesFromLayout() {
       if (layout && CM.pigments && typeof CM.pigments.createNodesFromLayout === "function") {
         state.nodes = CM.pigments.createNodesFromLayout(layout.pigmentNodes);
       }
+      if (CM.rails && typeof CM.rails.createRailsForNodes === "function") {
+        state.rails = CM.rails.createRailsForNodes(state.nodes);
+      }
+      refreshRailValidation();
     }
 
     if ((!Array.isArray(state.nodes) || state.nodes.length === 0) && layout) {
@@ -194,6 +208,10 @@
       if (!micrometer) {
         return null;
       }
+      const railCheck = refreshRailValidation();
+      if (!railCheck.valid) {
+        return { ok: false, reason: "rail-charge-conflict", validation: railCheck };
+      }
       const committed = micrometer.confirm();
       state.confirmedCalibration = {
         selectedStep: committed.selectedStep,
@@ -251,8 +269,10 @@
           }
         }
         if (snapshot.actions.confirm) {
-          state.confirmCount += 1;
-          commitMicrometerAdjustment();
+          const result = commitMicrometerAdjustment();
+          if (result && result.ok !== false) {
+            state.confirmCount += 1;
+          }
         }
       }
 
@@ -460,6 +480,9 @@
         render();
       },
       getSelectedNodeId: () => state.selectedNodeId,
+      getRails: () => (Array.isArray(state.rails) ? state.rails.map((r) => ({ ...r, nodeIds: [...r.nodeIds] })) : []),
+      getRailValidation: () => state.railValidation || refreshRailValidation(),
+      refreshRailValidation,
       setScore: (v) => {
         const next = manager.setScore(v);
         ui.updateHUD(manager.getSnapshot());

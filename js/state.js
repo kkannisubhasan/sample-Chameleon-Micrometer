@@ -107,6 +107,8 @@
         lastClick: null,
       },
       nodes: [],
+      rails: [],
+      railValidation: null,
       selectedNodeId: null,
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),
     };
@@ -237,6 +239,8 @@
         running: state.running,
         moteCount: state.motes.length,
         nodeCount: Array.isArray(state.nodes) ? state.nodes.length : 0,
+        railCount: Array.isArray(state.rails) ? state.rails.length : 0,
+        railsValid: state.railValidation ? state.railValidation.valid : true,
         selectedNodeId: state.selectedNodeId,
         input: { ...state.input },
       };
