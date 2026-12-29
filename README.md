@@ -1,6 +1,6 @@
 # Chameleon Micrometer
 
-Initial Phase 1 foundation for a colourful jungle puzzle game built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries or build tools.
+Modular HTML5 Canvas gameplay environment for a colourful jungle puzzle game built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries or build tools.
 
 ## Project Structure
 
@@ -10,11 +10,11 @@ sample-Chameleon-Micrometer/
 ├── css/
 │   └── style.css       # Colourful jungle palette tokens, responsive layout & UI styles
 ├── js/
-│   ├── config.js       # Shared constants, palette, logical resolution & screen names
-│   ├── canvas.js       # HiDPI-aware responsive canvas manager (1280x720 logical space)
-│   ├── renderer.js     # Jungle backdrop, ambient motes, mascot chameleon & stage frame
+│   ├── config.js       # Logical world (1280x720), centered playArea (960x560), grid & palette
+│   ├── canvas.js       # Responsive HiDPI scaling, centering transform, boundary & coordinate helpers
+│   ├── renderer.js     # Stateless chromatic jungle backdrop, play area boundary frame & grid
 │   ├── ui.js           # Overlay visibility, button bindings & keyboard shortcuts
-│   ├── game.js         # State management (title / stage), animation loop & resize handling
+│   ├── game.js         # State updates, separate update(dt) / render() loop & ResizeObserver
 │   └── main.js         # Bootstraps modules once the DOM is ready
 └── README.md           # Project overview and run instructions
 ```
@@ -23,7 +23,7 @@ sample-Chameleon-Micrometer/
 
 ### Option 1: Open directly in a browser
 Double-click `index.html` or drag it into a modern browser (Chrome, Edge, Firefox, or Safari).  
-Classic ordered `<script>` tags are used with a single `window.ChameleonMicrometer` namespace so the project works cleanly over `file://` with no CORS issues.
+Classic ordered `<script>` tags share the `window.ChameleonMicrometer` namespace so the project works cleanly over `file://` with no CORS issues.
 
 ### Option 2: Run with a local static server
 From the project root directory:
@@ -35,19 +35,22 @@ python -m http.server 8000
 
 Then open `http://localhost:8000` in your browser.
 
-## Current Scope (Phase 1 Foundation)
+## Current Scope
 
-- Responsive, HiDPI-aware 16:9 HTML5 Canvas (`1280 x 720` logical coordinate space).
-- Colourful animated jungle backdrop (sunbeams, misty ridges, swaying canopy foliage, blossoms, drifting pollen/firefly motes, decorative micrometer scale motif, and a geometric mascot chameleon).
-- Title screen overlay with **Enter Clearing** button (`Enter` shortcut) transitioning to an empty framed **Puzzle Canvas Area** with a **Back to Title** button (`Esc` shortcut).
-- `requestAnimationFrame` loop with clamped delta time, automatic pause/resume on tab visibility changes, and `prefers-reduced-motion` support.
-- No external libraries, frameworks, or network dependencies.
+- **Fixed logical coordinate system:** `1280 × 720` world space (`16 × 9` grid at `80px` cells) uniformly centered inside any viewport aspect ratio with HiDPI (`devicePixelRatio` capped at `2`) scaling and clean letterboxing/pillarboxing.
+- **Centered single-screen play area:** `960 × 560` logical region (`x: 160..1120`, `y: 80..640`, exact `12 × 7` grid) with visible boundary border, corner coordinates, ruler ticks, and center crosshair.
+- **Canvas boundary & coordinate helpers:** `canvas.js` exposes `screenToLogical()`, `logicalToScreen()`, `clampToWorld()`, `clampToPlayArea()`, and `isInsidePlayArea()`.
+- **Responsive sizing:** Flexible CSS host combined with `ResizeObserver` and `window.resize` listener keeps the play area crisp and centered on desktop, tablet, and narrow screens.
+- **Separate `update()` and `render()` loop:** `game.js` advances ambient mote positions (clamped to world bounds), delta time, and animation timers inside `update(deltaSeconds)`, while `renderer.js` performs pure stateless drawing in `render()`.
+- **Chromatic jungle placeholder background:** Multi-tone emerald, teal, lime, gold, coral, and orchid canopy washes, sunbeams, foliage framing, blossoms, and a geometric mascot chameleon.
+- **Title and stage screens:** Switch between Title and the main Play Area using **Enter Clearing** (`Enter`) and **Back to Title** (`Esc`).
+- **No puzzle mechanics yet:** Ready to host gameplay logic, entities, and levels in future phases.
 
 ## Known Limitations
 
-- **Foundation only:** Core puzzle mechanics, micrometer measurement tools, scoring, levels, and win/loss states are intentionally not implemented yet.
-- **No audio or persistence:** Sound effects, music, settings, and save data are not included in this phase.
-- **Procedural placeholder art:** All jungle visuals and the mascot chameleon are drawn with basic Canvas 2D primitives; no sprite assets or audio files exist yet.
-- **Fixed 16:9 logical canvas:** The viewport scales responsively, but the playable clearing maintains a 16:9 aspect ratio rather than dynamically reflowing the canvas layout for extreme portrait screens.
-- **Modern browser features required:** Relies on `CanvasRenderingContext2D.roundRect()`, CSS `aspect-ratio`, `clamp()`, and `backdrop-filter`.
-- **Global namespace modules:** Scripts share `window.ChameleonMicrometer` instead of ES module imports (`type="module"`) so `index.html` opens directly via `file://` without a local server.
+- **Environment only:** No puzzle mechanics, micrometer measurement interactions, scoring, levels, or win/loss states are implemented yet.
+- **No audio or persistence:** Sound effects, music, settings, and save state are not included.
+- **Procedural placeholder art:** All jungle elements and the chameleon mascot are drawn with Canvas 2D primitives.
+- **Fixed 16:9 world framing:** Non-16:9 viewports preserve aspect ratio with dark jungle letterbox/pillarbox margins around the `1280 × 720` logical world.
+- **Modern browser features required:** Relies on `CanvasRenderingContext2D.roundRect()`, `ResizeObserver` (with `window.resize` fallback), CSS `clamp()`, and `backdrop-filter`.
+- **Global namespace instead of ES modules:** Enables direct `file://` opening without a local server.

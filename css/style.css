@@ -1,7 +1,7 @@
 :root {
   /* Colourful jungle palette tokens (ready for future puzzle visuals) */
   --jungle-deep: #0b241d;
-  --jungle-night: #081915;
+  --jungle-night: #071713;
   --canopy-dark: #113b2d;
   --canopy-mid: #1f6b4b;
   --leaf-bright: #49b86b;
@@ -14,7 +14,7 @@
   --ink-dark: #102a22;
 
   /* UI surfaces */
-  --card-bg: rgba(11, 36, 29, 0.72);
+  --card-bg: rgba(11, 36, 29, 0.76);
   --card-border: rgba(255, 212, 92, 0.42);
   --shadow-deep: 0 24px 64px rgba(4, 15, 11, 0.58);
 
@@ -23,7 +23,7 @@
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Layout */
-  --frame-radius: 22px;
+  --frame-radius: 18px;
   --transition-fast: 180ms ease;
   --transition-med: 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -44,8 +44,8 @@ body {
   font-family: var(--font-body);
   color: var(--parchment);
   background:
-    radial-gradient(circle at 18% 12%, rgba(73, 184, 107, 0.24), transparent 44%),
-    radial-gradient(circle at 82% 18%, rgba(255, 212, 92, 0.16), transparent 38%),
+    radial-gradient(circle at 18% 12%, rgba(73, 184, 107, 0.22), transparent 44%),
+    radial-gradient(circle at 82% 18%, rgba(255, 212, 92, 0.14), transparent 38%),
     radial-gradient(circle at 50% 92%, rgba(45, 212, 191, 0.14), transparent 46%),
     linear-gradient(180deg, var(--canopy-dark) 0%, var(--jungle-deep) 52%, var(--jungle-night) 100%);
 }
@@ -57,24 +57,25 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: clamp(10px, 2vw, 22px);
+  gap: 8px;
+  padding: clamp(8px, 1.5vw, 18px);
 }
 
-/* Aspect-preserving container sized dynamically by canvas.js */
+/* Full flexible canvas host; canvas.js centers the 1280x720 world uniformly inside it */
 .viewport-frame {
   position: relative;
-  width: min(100%, 1280px);
-  aspect-ratio: 16 / 9;
-  max-height: calc(100vh - 58px);
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 1440px;
   border-radius: var(--frame-radius);
   overflow: hidden;
-  background-color: var(--jungle-deep);
-  border: 2px solid rgba(255, 212, 92, 0.32);
+  background-color: var(--jungle-night);
+  border: 2px solid rgba(255, 212, 92, 0.26);
   box-shadow:
     var(--shadow-deep),
-    0 0 0 6px rgba(17, 59, 45, 0.45),
-    inset 0 0 0 1px rgba(255, 248, 232, 0.12);
+    0 0 0 5px rgba(17, 59, 45, 0.42),
+    inset 0 0 0 1px rgba(255, 248, 232, 0.08);
 }
 
 #gameCanvas {
@@ -100,7 +101,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: clamp(14px, 3vw, 32px);
-  background: radial-gradient(circle at 50% 48%, rgba(8, 25, 21, 0.24), rgba(8, 25, 21, 0.52));
+  background: radial-gradient(circle at 50% 48%, rgba(8, 25, 21, 0.22), rgba(8, 25, 21, 0.52));
 }
 
 .title-card {
@@ -194,7 +195,7 @@ body {
 
 .game-tagline {
   margin: 0 auto 22px;
-  max-width: 38ch;
+  max-width: 40ch;
   font-size: clamp(0.84rem, 1.35vw, 0.98rem);
   line-height: 1.48;
   color: rgba(255, 248, 232, 0.86);
@@ -251,17 +252,17 @@ body {
 }
 
 .btn-secondary {
-  padding: 8px 16px;
-  font-size: clamp(0.76rem, 1.1vw, 0.88rem);
+  padding: 7px 15px;
+  font-size: clamp(0.75rem, 1.05vw, 0.86rem);
   color: var(--parchment);
-  background: rgba(11, 36, 29, 0.72);
+  background: rgba(11, 36, 29, 0.78);
   border: 1.5px solid rgba(255, 212, 92, 0.45);
   backdrop-filter: blur(6px);
 }
 
 .btn-secondary:hover {
   transform: translateY(-1px);
-  background: rgba(31, 107, 75, 0.85);
+  background: rgba(31, 107, 75, 0.88);
 }
 
 .btn-secondary:active {
@@ -285,12 +286,12 @@ kbd {
   border: 1px solid rgba(255, 212, 92, 0.3);
 }
 
-/* Minimal Stage Overlay */
+/* Minimal Stage Overlay — keeps the centered play area unobstructed */
 .stage-overlay {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: clamp(12px, 2vw, 22px);
+  padding: clamp(10px, 1.4vw, 18px) clamp(12px, 1.8vw, 22px);
   pointer-events: none;
 }
 
@@ -309,13 +310,13 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
+  padding: 6px 13px;
   border-radius: 999px;
   font-family: var(--font-display);
-  font-size: clamp(0.78rem, 1.15vw, 0.9rem);
+  font-size: clamp(0.76rem, 1.1vw, 0.88rem);
   font-weight: 800;
   color: var(--sun-gold);
-  background: rgba(11, 36, 29, 0.72);
+  background: rgba(11, 36, 29, 0.76);
   border: 1px solid rgba(255, 212, 92, 0.35);
   backdrop-filter: blur(6px);
 }
@@ -334,12 +335,12 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 12px;
-  padding: 8px 16px;
+  gap: 6px 10px;
+  padding: 6px 14px;
   border-radius: 999px;
   text-align: center;
-  font-size: clamp(0.74rem, 1.1vw, 0.86rem);
-  background: rgba(11, 36, 29, 0.76);
+  font-size: clamp(0.72rem, 1.05vw, 0.82rem);
+  background: rgba(11, 36, 29, 0.78);
   border: 1px solid rgba(167, 224, 85, 0.35);
   backdrop-filter: blur(6px);
 }
@@ -357,7 +358,8 @@ kbd {
 }
 
 .shell-footer {
-  font-size: clamp(0.68rem, 1vw, 0.78rem);
+  flex: 0 0 auto;
+  font-size: clamp(0.68rem, 0.95vw, 0.76rem);
   letter-spacing: 0.04em;
   color: rgba(255, 248, 232, 0.62);
   text-align: center;
@@ -386,7 +388,7 @@ kbd {
 
   .foundation-note {
     border-radius: 14px;
-    max-width: 92%;
+    max-width: 94%;
   }
 }
 

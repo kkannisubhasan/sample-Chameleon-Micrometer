@@ -4,70 +4,54 @@
   const CM = (global.ChameleonMicrometer = global.ChameleonMicrometer || {});
 
   /**
-   * Builds deterministic ambient pollen/firefly motes for gentle life on the canvas.
-   */
-  function createAmbientMotes(count, width, height) {
-    const motes = [];
-    for (let i = 0; i < count; i += 1) {
-      // Deterministic pseudo-random distribution keeps startup visuals consistent
-      const seedA = Math.sin((i + 1) * 12.9898) * 43758.5453;
-      const seedB = Math.sin((i + 1) * 78.233) * 19341.123;
-      const seedC = Math.sin((i + 1) * 39.425) * 28471.91;
-      const rA = seedA - Math.floor(seedA);
-      const rB = seedB - Math.floor(seedB);
-      const rC = seedC - Math.floor(seedC);
-
-      motes.push({
-        baseX: rA * width,
-        baseY: rB * height,
-        radius: 1.8 + rC * 3.4,
-        speed: 0.28 + rA * 0.45,
-        driftX: 14 + rB * 28,
-        driftY: 10 + rC * 22,
-        phase: rB * Math.PI * 2,
-        tint: i % 3 === 0 ? "#ffd45c" : i % 3 === 1 ? "#a7e055" : "#2dd4bf",
-      });
-    }
-    return motes;
-  }
-
-  /**
-   * Renders the colourful jungle backdrop, decorative micrometer scale motif,
-   * perched mascot chameleon, and minimal placeholder clearing for Stage mode.
+   * Stateless Canvas 2D renderer for Chameleon Micrometer.
+   * Reads pre-updated state from game.update() and never mutates simulation state.
    */
   function createRenderer(canvasManager, config) {
-    const { ctx, logicalWidth: W, logicalHeight: H } = canvasManager;
+    const { ctx, logicalWidth: W, logicalHeight: H, worldBounds, playArea } = canvasManager;
     const P = config.palette;
-    const motes = createAmbientMotes(config.ambientMoteCount, W, H);
 
-    function drawSkyAndSunbeams(time) {
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, P.skyTop);
-      sky.addColorStop(0.55, P.skyMid);
-      sky.addColorStop(1, P.foliageDark);
-      ctx.fillStyle = sky;
+    function fillChromaticWash(time) {
+      // Base vertical jungle gradient
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+      baseGrad.addColorStop(0, P.skyTop);
+      baseGrad.addColorStop(0.5, P.skyMid);
+      baseGrad.addColorStop(1, P.foliageDark);
+      ctx.fillStyle = baseGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Warm sunlit canopy glow
-      const sunGlow = ctx.createRadialGradient(W * 0.5, H * 0.22, 30, W * 0.5, H * 0.22, W * 0.48);
-      sunGlow.addColorStop(0, "rgba(255, 228, 130, 0.42)");
-      sunGlow.addColorStop(0.45, "rgba(167, 224, 85, 0.16)");
-      sunGlow.addColorStop(1, "rgba(20, 72, 58, 0)");
-      ctx.fillStyle = sunGlow;
-      ctx.fillRect(0, 0, W, H);
+      // Slow ambient chromatic light pools for a colourful jungle placeholder backdrop
+      const driftA = Math.sin(time * 0.25) * 70;
+      const driftB = Math.cos(time * 0.2) * 55;
 
-      // Soft angled sunbeams
-      const sway = Math.sin(time * 0.35) * 14;
-      const beams = [
-        { x: 250 + sway * 0.6, w: 120, alpha: 0.08 },
-        { x: 540 - sway * 0.4, w: 170, alpha: 0.1 },
-        { x: 840 + sway * 0.5, w: 130, alpha: 0.07 },
+      const pools = [
+        { x: W * 0.2 + driftA, y: H * 0.26, r: 440, color: "rgba(45, 212, 191, 0.24)" },
+        { x: W * 0.8 - driftA * 0.8, y: H * 0.24, r: 420, color: "rgba(255, 212, 92, 0.20)" },
+        { x: W * 0.5 + driftB, y: H * 0.16, r: 380, color: "rgba(167, 224, 85, 0.20)" },
+        { x: W * 0.18 - driftB * 0.6, y: H * 0.78, r: 360, color: "rgba(179, 125, 255, 0.14)" },
+        { x: W * 0.82 + driftB * 0.5, y: H * 0.8, r: 360, color: "rgba(255, 107, 107, 0.14)" },
       ];
 
-      ctx.save();
+      for (const pool of pools) {
+        const grad = ctx.createRadialGradient(pool.x, pool.y, 18, pool.x, pool.y, pool.r);
+        grad.addColorStop(0, pool.color);
+        grad.addColorStop(1, "rgba(18, 66, 58, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Angled canopy sunbeams
+      const sway = Math.sin(time * 0.35) * 16;
+      const beams = [
+        { x: 220 + sway * 0.6, w: 120, alpha: 0.08 },
+        { x: 520 - sway * 0.4, w: 185, alpha: 0.11 },
+        { x: 860 + sway * 0.5, w: 135, alpha: 0.08 },
+      ];
+
       for (const beam of beams) {
-        const beamGrad = ctx.createLinearGradient(beam.x, 0, beam.x + 140, H);
+        const beamGrad = ctx.createLinearGradient(beam.x, 0, beam.x + 150, H);
         beamGrad.addColorStop(0, `rgba(255, 240, 170, ${beam.alpha})`);
+        beamGrad.addColorStop(0.7, `rgba(167, 224, 85, ${beam.alpha * 0.35})`);
         beamGrad.addColorStop(1, "rgba(255, 240, 170, 0)");
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
@@ -78,23 +62,20 @@
         ctx.closePath();
         ctx.fill();
       }
-      ctx.restore();
     }
 
     function drawDistantHills() {
-      // Far ridge
       ctx.fillStyle = P.mistFar;
       ctx.beginPath();
       ctx.moveTo(0, H);
       ctx.lineTo(0, 440);
-      ctx.quadraticCurveTo(210, 350, 440, 430);
-      ctx.quadraticCurveTo(680, 320, 920, 415);
-      ctx.quadraticCurveTo(1120, 345, W, 405);
+      ctx.quadraticCurveTo(210, 345, 440, 428);
+      ctx.quadraticCurveTo(680, 318, 920, 412);
+      ctx.quadraticCurveTo(1120, 342, W, 405);
       ctx.lineTo(W, H);
       ctx.closePath();
       ctx.fill();
 
-      // Closer lush ridge
       ctx.fillStyle = P.mistMid;
       ctx.beginPath();
       ctx.moveTo(0, H);
@@ -139,7 +120,13 @@
       for (let i = 0; i < 5; i += 1) {
         const angle = (Math.PI * 2 * i) / 5;
         ctx.beginPath();
-        ctx.arc(Math.cos(angle) * radius * 0.68, Math.sin(angle) * radius * 0.68, radius * 0.52, 0, Math.PI * 2);
+        ctx.arc(
+          Math.cos(angle) * radius * 0.68,
+          Math.sin(angle) * radius * 0.68,
+          radius * 0.52,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       }
       ctx.fillStyle = centerColor;
@@ -152,80 +139,88 @@
     function drawCanopyFraming(time) {
       const sway = Math.sin(time * 0.9) * 0.025;
 
-      // Hanging vines on left and right
+      // Hanging side vines kept outside the centered play area margins
       ctx.save();
       ctx.strokeStyle = P.vineDark;
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
 
       ctx.beginPath();
-      ctx.moveTo(118, -10);
-      ctx.quadraticCurveTo(106 + Math.sin(time * 0.8) * 10, 120, 134 + Math.sin(time * 0.8) * 12, 235);
+      ctx.moveTo(86, -10);
+      ctx.quadraticCurveTo(72 + Math.sin(time * 0.8) * 10, 145, 96 + Math.sin(time * 0.8) * 12, 275);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.moveTo(W - 140, -10);
-      ctx.quadraticCurveTo(W - 122 + Math.cos(time * 0.7) * 9, 130, W - 154 + Math.cos(time * 0.7) * 11, 255);
+      ctx.moveTo(W - 92, -10);
+      ctx.quadraticCurveTo(W - 76 + Math.cos(time * 0.7) * 9, 150, W - 102 + Math.cos(time * 0.7) * 11, 290);
       ctx.stroke();
       ctx.restore();
 
       // Top-left foliage cluster
-      drawLeaf(-18, 28, 210, 74, 0.28 + sway, P.foliageDark, "rgba(155, 224, 83, 0.25)");
-      drawLeaf(-12, 84, 180, 62, 0.58 + sway * 0.8, P.foliageMid, "rgba(155, 224, 83, 0.32)");
-      drawLeaf(40, -8, 175, 58, 0.92 - sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      drawLeaf(-18, 22, 185, 68, 0.28 + sway, P.foliageDark, "rgba(155, 224, 83, 0.24)");
+      drawLeaf(-14, 78, 155, 54, 0.6 + sway * 0.8, P.foliageMid, "rgba(155, 224, 83, 0.30)");
+      drawLeaf(28, -8, 148, 50, 0.96 - sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
 
       // Top-right foliage cluster
-      drawLeaf(W + 18, 24, 215, 76, Math.PI - 0.3 - sway, P.foliageDark, "rgba(155, 224, 83, 0.25)");
-      drawLeaf(W + 10, 88, 185, 62, Math.PI - 0.62 - sway * 0.7, P.foliageMid, "rgba(155, 224, 83, 0.3)");
-      drawLeaf(W - 44, -8, 170, 56, Math.PI - 0.95 + sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      drawLeaf(W + 18, 20, 190, 70, Math.PI - 0.3 - sway, P.foliageDark, "rgba(155, 224, 83, 0.24)");
+      drawLeaf(W + 12, 82, 158, 55, Math.PI - 0.62 - sway * 0.7, P.foliageMid, "rgba(155, 224, 83, 0.28)");
+      drawLeaf(W - 32, -8, 146, 50, Math.PI - 0.96 + sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
 
       // Bottom-left lush leaves
-      drawLeaf(-24, H - 10, 260, 88, -0.34 + sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.25)");
-      drawLeaf(36, H + 12, 220, 72, -0.78 - sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.32)");
-      drawLeaf(98, H + 8, 165, 52, -1.16 + sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      drawLeaf(-22, H - 10, 210, 76, -0.34 + sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.24)");
+      drawLeaf(24, H + 10, 178, 62, -0.82 - sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.30)");
+      drawLeaf(74, H + 8, 140, 46, -1.18 + sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
 
       // Bottom-right lush leaves
-      drawLeaf(W + 24, H - 12, 260, 88, Math.PI + 0.35 - sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.25)");
-      drawLeaf(W - 40, H + 12, 220, 72, Math.PI + 0.8 + sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.32)");
-      drawLeaf(W - 102, H + 8, 165, 52, Math.PI + 1.18 - sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      drawLeaf(W + 22, H - 12, 210, 76, Math.PI + 0.35 - sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.24)");
+      drawLeaf(W - 26, H + 10, 178, 62, Math.PI + 0.82 + sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.30)");
+      drawLeaf(W - 76, H + 8, 140, 46, Math.PI + 1.18 - sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
 
-      // Colourful jungle blossom accents
-      drawBlossom(94, 118, 13, P.blossomCoral, P.blossomGold);
-      drawBlossom(W - 110, 126, 12, P.blossomViolet, P.blossomGold);
-      drawBlossom(174, H - 72, 11, P.blossomGold, P.blossomCoral);
-      drawBlossom(W - 182, H - 68, 12, P.blossomCoral, P.blossomGold);
+      // Chromatic jungle blossom accents
+      drawBlossom(78, 114, 12, P.blossomCoral, P.blossomGold);
+      drawBlossom(W - 84, 120, 11, P.blossomViolet, P.blossomGold);
+      drawBlossom(118, H - 72, 11, P.blossomGold, P.blossomCoral);
+      drawBlossom(W - 122, H - 68, 12, P.blossomCoral, P.blossomGold);
     }
 
-    function drawAmbientMotes(time) {
+    function drawAmbientMotes(motes) {
       ctx.save();
       for (const mote of motes) {
-        const x = mote.baseX + Math.sin(time * mote.speed + mote.phase) * mote.driftX;
-        const y = mote.baseY + Math.cos(time * mote.speed * 0.85 + mote.phase) * mote.driftY;
-        const pulse = 0.45 + 0.55 * Math.sin(time * 2.1 + mote.phase);
-
-        ctx.globalAlpha = 0.22 + pulse * 0.48;
+        ctx.globalAlpha = mote.alpha;
         ctx.fillStyle = mote.tint;
         ctx.beginPath();
-        ctx.arc(x, y, mote.radius * (0.8 + pulse * 0.35), 0, Math.PI * 2);
+        ctx.arc(mote.x, mote.y, mote.drawRadius, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
+    function drawWorldBoundaryFrame() {
+      ctx.save();
+      ctx.strokeStyle = P.boundaryOuter;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        worldBounds.left + 1.5,
+        worldBounds.top + 1.5,
+        worldBounds.width - 3,
+        worldBounds.height - 3
+      );
+      ctx.restore();
+    }
+
     /**
-     * Draws a decorative micrometer-inspired ruler along the lower canvas margin.
-     * Visual motif only — no measurement mechanic is implemented in Phase 1.
+     * Draws a decorative micrometer-inspired rule along the lower world margin.
      */
     function drawMicrometerBorderMotif() {
-      const startX = 240;
-      const endX = W - 240;
-      const y = H - 28;
+      const startX = playArea.left + 80;
+      const endX = playArea.right - 80;
+      const y = H - 18;
       const span = endX - startX;
       const divisions = 40;
 
       ctx.save();
       ctx.strokeStyle = P.scaleGold;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.75;
       ctx.beginPath();
       ctx.moveTo(startX, y);
       ctx.lineTo(endX, y);
@@ -235,10 +230,10 @@
         const x = startX + (span * i) / divisions;
         const isMajor = i % 10 === 0;
         const isMid = i % 5 === 0 && !isMajor;
-        const tickH = isMajor ? 14 : isMid ? 9 : 5;
+        const tickH = isMajor ? 11 : isMid ? 7 : 4;
 
         ctx.strokeStyle = isMajor ? P.scaleGold : P.scaleTick;
-        ctx.lineWidth = isMajor ? 2 : 1.25;
+        ctx.lineWidth = isMajor ? 2 : 1.2;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x, y - tickH);
@@ -247,18 +242,15 @@
       ctx.restore();
     }
 
-    /**
-     * Draws a simple geometric mascot chameleon perched on a branch.
-     */
     function drawMascotChameleon(cx, cy, scale, time) {
       const bob = Math.sin(time * 1.8) * 3;
-      const hueShift = (Math.sin(time * 0.7) + 1) * 0.5;
+      const tailShift = (Math.sin(time * 0.7) + 1) * 0.5;
 
       ctx.save();
       ctx.translate(cx, cy + bob);
       ctx.scale(scale, scale);
 
-      // Curved branch beneath the chameleon
+      // Branch
       ctx.strokeStyle = P.branchMain;
       ctx.lineWidth = 18;
       ctx.lineCap = "round";
@@ -274,18 +266,17 @@
       ctx.quadraticCurveTo(0, 6, 140, 27);
       ctx.stroke();
 
-      // Leaf sprout on branch
       drawLeaf(115, 22, 48, 16, -0.5, P.foliageLime, "rgba(255,255,255,0.28)");
 
       // Curled tail
-      ctx.strokeStyle = hueShift > 0.5 ? P.chameleonBody : P.chameleonStripe;
+      ctx.strokeStyle = tailShift > 0.5 ? P.chameleonBody : P.chameleonStripe;
       ctx.lineWidth = 14;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.arc(-86, -4, 30, Math.PI * 0.15, Math.PI * 1.85);
       ctx.stroke();
 
-      // Body arc
+      // Body
       const bodyGrad = ctx.createLinearGradient(-70, -45, 70, 25);
       bodyGrad.addColorStop(0, P.chameleonStripe);
       bodyGrad.addColorStop(0.55, P.chameleonBody);
@@ -296,13 +287,11 @@
       ctx.ellipse(-6, -12, 68, 38, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle belly arc
       ctx.fillStyle = P.chameleonBelly;
       ctx.beginPath();
       ctx.ellipse(-6, 10, 48, 13, -0.06, 0, Math.PI);
       ctx.fill();
 
-      // Decorative stripes
       ctx.fillStyle = "rgba(255, 212, 92, 0.45)";
       for (const sx of [-36, -14, 8, 28]) {
         ctx.beginPath();
@@ -310,7 +299,7 @@
         ctx.fill();
       }
 
-      // Feet gripping branch
+      // Feet
       ctx.strokeStyle = P.chameleonBody;
       ctx.lineWidth = 9;
       ctx.beginPath();
@@ -320,7 +309,7 @@
       ctx.lineTo(30, 24);
       ctx.stroke();
 
-      // Head and crest
+      // Crest & head
       ctx.fillStyle = P.chameleonCrest;
       ctx.beginPath();
       ctx.moveTo(42, -32);
@@ -334,7 +323,7 @@
       ctx.ellipse(66, -16, 30, 24, 0.14, 0, Math.PI * 2);
       ctx.fill();
 
-      // Friendly chameleon eye turret
+      // Eye turret
       ctx.fillStyle = P.foliageLime;
       ctx.beginPath();
       ctx.arc(72, -20, 12, 0, Math.PI * 2);
@@ -350,7 +339,6 @@
       ctx.arc(76, -20, 3.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eye shine
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(77.5, -21.5, 1.4, 0, Math.PI * 2);
@@ -360,43 +348,142 @@
     }
 
     /**
-     * Draws a clean, empty framed clearing inside the canvas for the Stage state.
-     * Acts as the future mount region for puzzle levels and micrometer tools.
+     * Renders the centered single-screen play area with a chromatic jungle
+     * placeholder interior, logical coordinate grid, and explicit boundaries.
      */
-    function drawStagePlaceholder(time) {
-      const boxW = 860;
-      const boxH = 420;
-      const boxX = (W - boxW) / 2;
-      const boxY = 148;
+    function drawPlayArea(time) {
+      const { x, y, width, height, left, top, right, bottom, centerX, centerY, cornerRadius } = playArea;
+      const cell = config.gridCellSize;
 
       ctx.save();
-      ctx.fillStyle = P.clearingSurface;
-      ctx.strokeStyle = P.clearingBorder;
-      ctx.lineWidth = 3;
+
+      // Outer ambient glow halo around play-area boundary
+      ctx.shadowColor = P.playAreaGlow;
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = "rgba(8, 28, 23, 0.72)";
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, 28);
+      ctx.roundRect(x, y, width, height, cornerRadius);
       ctx.fill();
-      ctx.stroke();
+      ctx.shadowBlur = 0;
 
-      // Subtle dashed inner guide frame
-      ctx.setLineDash([10, 10]);
-      ctx.strokeStyle = "rgba(255, 212, 92, 0.34)";
-      ctx.lineWidth = 2;
+      // Clip interior content strictly to the centered play area bounds
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(boxX + 22, boxY + 22, boxW - 44, boxH - 44, 18);
+      ctx.roundRect(x, y, width, height, cornerRadius);
+      ctx.clip();
+
+      // Chromatic jungle placeholder surface gradient
+      const surfaceGrad = ctx.createLinearGradient(left, top, right, bottom);
+      surfaceGrad.addColorStop(0, "rgba(18, 72, 58, 0.90)");
+      surfaceGrad.addColorStop(0.5, "rgba(12, 50, 44, 0.92)");
+      surfaceGrad.addColorStop(1, "rgba(16, 44, 52, 0.90)");
+      ctx.fillStyle = surfaceGrad;
+      ctx.fillRect(x, y, width, height);
+
+      // Gentle chromatic accent wash drifting inside the clearing
+      const shift = Math.sin(time * 0.4) * 90;
+      const accentGradA = ctx.createRadialGradient(
+        centerX - 240 + shift,
+        top + 110,
+        24,
+        centerX - 240 + shift,
+        top + 110,
+        340
+      );
+      accentGradA.addColorStop(0, "rgba(167, 224, 85, 0.16)");
+      accentGradA.addColorStop(1, "rgba(167, 224, 85, 0)");
+      ctx.fillStyle = accentGradA;
+      ctx.fillRect(x, y, width, height);
+
+      const accentGradB = ctx.createRadialGradient(
+        centerX + 250 - shift * 0.7,
+        bottom - 90,
+        20,
+        centerX + 250 - shift * 0.7,
+        bottom - 90,
+        320
+      );
+      accentGradB.addColorStop(0, "rgba(45, 212, 191, 0.16)");
+      accentGradB.addColorStop(0.6, "rgba(179, 125, 255, 0.08)");
+      accentGradB.addColorStop(1, "rgba(45, 212, 191, 0)");
+      ctx.fillStyle = accentGradB;
+      ctx.fillRect(x, y, width, height);
+
+      // Subtle logical coordinate grid (12 x 7 cells @ 80px)
+      ctx.strokeStyle = P.playAreaGrid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let gx = left + cell; gx < right; gx += cell) {
+        ctx.moveTo(gx, top);
+        ctx.lineTo(gx, bottom);
+      }
+      for (let gy = top + cell; gy < bottom; gy += cell) {
+        ctx.moveTo(left, gy);
+        ctx.lineTo(right, gy);
+      }
       ctx.stroke();
-      ctx.setLineDash([]);
 
-      drawMascotChameleon(W / 2, boxY + 228, 1.15, time);
+      // Subtle crosshair at exact logical center
+      ctx.strokeStyle = "rgba(255, 212, 92, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 18, centerY);
+      ctx.lineTo(centerX + 18, centerY);
+      ctx.moveTo(centerX, centerY - 18);
+      ctx.lineTo(centerX, centerY + 18);
+      ctx.stroke();
 
+      // Small mascot chameleon inside placeholder clearing
+      drawMascotChameleon(centerX, centerY - 22, 1.08, time);
+
+      // Clear placeholder typography
+      ctx.textAlign = "center";
       ctx.fillStyle = P.creamText;
       ctx.font = "700 22px 'Trebuchet MS', 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Puzzle Canvas Area", W / 2, boxY + 342);
+      ctx.fillText("Main Gameplay Play Area", centerX, bottom - 84);
 
-      ctx.fillStyle = "rgba(255, 248, 232, 0.72)";
-      ctx.font = "500 15px system-ui, -apple-system, 'Segoe UI', sans-serif";
-      ctx.fillText("Ready for gameplay, levels, and micrometer mechanics in the next phase.", W / 2, boxY + 370);
+      ctx.fillStyle = P.creamMuted;
+      ctx.font = "500 14px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillText(
+        `Fixed logical bounds: ${width} \u00d7 ${height} inside ${W} \u00d7 ${H} world (12 \u00d7 7 grid)`,
+        centerX,
+        bottom - 58
+      );
+
+      // Subtle corner coordinate markers
+      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "rgba(255, 212, 92, 0.56)";
+      ctx.textAlign = "left";
+      ctx.fillText(`(${left}, ${top})`, left + 18, top + 24);
+      ctx.textAlign = "right";
+      ctx.fillText(`(${right}, ${bottom})`, right - 18, bottom - 14);
+
+      ctx.restore(); // end interior clip
+
+      // Crisp play-area boundary stroke
+      ctx.strokeStyle = P.playAreaBorder;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, cornerRadius);
+      ctx.stroke();
+
+      // Boundary ruler ticks along left/right & top/bottom edges
+      ctx.strokeStyle = "rgba(255, 212, 92, 0.48)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let gx = left + cell; gx < right; gx += cell) {
+        ctx.moveTo(gx, top);
+        ctx.lineTo(gx, top + 8);
+        ctx.moveTo(gx, bottom);
+        ctx.lineTo(gx, bottom - 8);
+      }
+      for (let gy = top + cell; gy < bottom; gy += cell) {
+        ctx.moveTo(left, gy);
+        ctx.lineTo(left + 8, gy);
+        ctx.moveTo(right, gy);
+        ctx.lineTo(right - 8, gy);
+      }
+      ctx.stroke();
 
       ctx.restore();
     }
@@ -404,20 +491,34 @@
     function render(state) {
       const time = state.elapsedSeconds;
 
-      ctx.clearRect(0, 0, W, H);
-      drawSkyAndSunbeams(time);
+      // Clear physical backing canvas (handles letterbox/pillarbox margins seamlessly)
+      canvasManager.resetTransform();
+      ctx.fillStyle = P.letterboxFill;
+      ctx.fillRect(0, 0, canvasManager.canvas.width, canvasManager.canvas.height);
+
+      // Apply uniform fixed logical transform (1280 x 720 centered & HiDPI-scaled)
+      canvasManager.applyLogicalTransform();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(worldBounds.left, worldBounds.top, worldBounds.width, worldBounds.height);
+      ctx.clip();
+
+      fillChromaticWash(time);
       drawDistantHills();
-      drawAmbientMotes(time);
+      drawAmbientMotes(state.motes);
 
       if (state.screen === config.screens.STAGE) {
-        drawStagePlaceholder(time);
+        drawPlayArea(time);
       } else {
-        // Place mascot subtly along lower-right peeking beside the title overlay
-        drawMascotChameleon(W - 230, H - 148, 0.72, time);
+        drawMascotChameleon(W - 210, H - 150, 0.72, time);
       }
 
       drawCanopyFraming(time);
       drawMicrometerBorderMotif();
+      drawWorldBoundaryFrame();
+
+      ctx.restore();
     }
 
     return { render };
