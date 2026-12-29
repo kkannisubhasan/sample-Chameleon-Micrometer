@@ -109,6 +109,7 @@
       nodes: [],
       rails: [],
       bridges: [],
+      marbles: [],
       railValidation: null,
       selectedNodeId: null,
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),

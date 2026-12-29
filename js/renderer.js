@@ -1271,6 +1271,53 @@
       ctx.restore();
     }
 
+    function drawMarbles(marbles) {
+      if (!Array.isArray(marbles) || marbles.length === 0) {
+        return;
+      }
+      ctx.save();
+      for (const m of marbles) {
+        const pigment =
+          CM.pigments && typeof CM.pigments.getPigmentById === "function"
+            ? CM.pigments.getPigmentById(m.pigmentId)
+            : null;
+        const color = pigment ? pigment.displayColor : "#fff8e8";
+
+        // Soft drop shadow
+        ctx.fillStyle = "rgba(4, 15, 11, 0.52)";
+        ctx.beginPath();
+        ctx.arc(m.x + 2, m.y + 3, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Marble sphere
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Specular highlight
+        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.beginPath();
+        ctx.arc(m.x - m.radius * 0.3, m.y - m.radius * 0.32, m.radius * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Distinct outline by movement state
+        const rimColor = m.state === "falling"
+          ? "#fb7185"
+          : m.state === "stopped"
+            ? "#fb923c"
+            : m.state === "delivered"
+              ? "#ffd45c"
+              : "#fff8e8";
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = m.state === "delivered" ? 2.5 : 1.75;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawLayoutLegend(legend, networkArea) {
       ctx.save();
       const itemCount = legend.length;
@@ -1374,6 +1421,7 @@
           );
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
+          drawMarbles(state && state.marbles);
           drawPredatorEyeMarkers(layout.predatorEyes);
           drawLayoutLegend(layout.legend, net);
         }

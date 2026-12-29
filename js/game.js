@@ -43,6 +43,9 @@
       if (layout && CM.bridges && typeof CM.bridges.createBridgesFromLayout === "function") {
         state.bridges = CM.bridges.createBridgesFromLayout(layout.bridges);
       }
+      if (layout && CM.marbles && typeof CM.marbles.createMarblesFromLayout === "function") {
+        state.marbles = CM.marbles.createMarblesFromLayout(layout.marbleStarts, layout.destinations);
+      }
       refreshRailValidation();
     }
 
@@ -308,6 +311,15 @@
       const gameplayActive = manager.isGameplayUpdateAllowed(state.screen);
       if (gameplayActive) {
         state.elapsedTime += dt;
+        if (CM.marbles && Array.isArray(state.marbles) && layout) {
+          CM.marbles.updateAllMarbles(state.marbles, dt, {
+            playArea: layout.playArea,
+            bridges: state.bridges,
+            destinations: layout.destinations,
+          });
+          const delivered = state.marbles.filter((m) => m.state === CM.MARBLE_STATE.DELIVERED).length;
+          manager.setDeliveredMarbles(delivered);
+        }
       }
       if (micrometer) {
         micrometer.update(dt, inputSnapshot, gameplayActive);
@@ -494,6 +506,15 @@
       getSelectedNodeId: () => state.selectedNodeId,
       getRails: () => (Array.isArray(state.rails) ? state.rails.map((r) => ({ ...r, nodeIds: [...r.nodeIds] })) : []),
       getBridges: () => (Array.isArray(state.bridges) ? state.bridges.map((b) => ({ ...b })) : []),
+      getMarbles: () => (Array.isArray(state.marbles) ? state.marbles.map((m) => ({ ...m })) : []),
+      launchMarbles: (speed) => {
+        if (CM.marbles && Array.isArray(state.marbles)) {
+          for (const m of state.marbles) {
+            CM.marbles.launchMarble(m, speed);
+          }
+          render();
+        }
+      },
       getRailValidation: () => state.railValidation || refreshRailValidation(),
       refreshRailValidation,
       setScore: (v) => {
