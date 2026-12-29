@@ -11,18 +11,25 @@
 
     const canvasManager = CM.createCanvasManager(canvasElement, CM.CONFIG);
     const puzzleLayout = CM.createPuzzleLayout(CM.CONFIG.playArea);
+    const stateManager = CM.createStateManager(CM.CONFIG);
     const renderer = CM.createRenderer(canvasManager, CM.CONFIG, puzzleLayout);
 
-    let game = null;
     const inputManager = CM.createInputManager(canvasManager, {
-      screens: CM.CONFIG.screens,
-      getScreen: () => (game ? game.getState().screen : CM.CONFIG.screens.TITLE),
+      screens: stateManager.STATES,
+      getScreen: () => stateManager.state.screen,
     });
 
-    game = CM.createGame(CM.CONFIG, canvasManager, renderer, inputManager);
+    const game = CM.createGame(
+      CM.CONFIG,
+      canvasManager,
+      renderer,
+      inputManager,
+      stateManager
+    );
 
-    // Expose minimal handles for inspection or future phase integration
+    // Expose minimal handles for inspection or upcoming phase integration
     CM.layout = puzzleLayout;
+    CM.state = stateManager;
     CM.input = inputManager;
     CM.instance = game;
     game.start();

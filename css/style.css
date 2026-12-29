@@ -314,49 +314,108 @@ kbd {
   gap: 8px;
 }
 
-/* Pause Overlay */
-.pause-overlay {
+/* Compact HUD strip showing level, score, elapsed time, danger & delivered marbles */
+.hud-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(11, 36, 29, 0.78);
+  border: 1px solid rgba(255, 212, 92, 0.28);
+  backdrop-filter: blur(6px);
+}
+
+.hud-label {
+  font-size: clamp(0.62rem, 0.9vw, 0.7rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 248, 232, 0.62);
+}
+
+.hud-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(0.76rem, 1.08vw, 0.88rem);
+  font-weight: 700;
+  color: var(--sun-gold);
+}
+
+.hud-danger {
+  color: #fb7185;
+}
+
+/* Shared Modal Overlays (PAUSED, LEVEL_COMPLETE, GAME_OVER, GAME_WON) */
+.modal-overlay {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: clamp(14px, 3vw, 32px);
-  background: rgba(6, 21, 17, 0.58);
+  background: rgba(6, 21, 17, 0.62);
   backdrop-filter: blur(4px);
 }
 
-.pause-card {
-  width: min(90%, 420px);
+.modal-card {
+  width: min(92%, 440px);
   padding: clamp(22px, 3.4vw, 32px) clamp(20px, 3.5vw, 34px);
   border-radius: 24px;
   text-align: center;
-  background: linear-gradient(165deg, rgba(17, 59, 45, 0.92) 0%, var(--card-bg) 100%);
+  background: linear-gradient(165deg, rgba(17, 59, 45, 0.94) 0%, var(--card-bg) 100%);
   border: 1.5px solid var(--card-border);
   box-shadow: var(--shadow-deep);
 }
 
-.pause-title {
+.modal-complete {
+  border-color: rgba(167, 224, 85, 0.58);
+}
+
+.modal-danger {
+  border-color: rgba(251, 113, 133, 0.58);
+}
+
+.modal-won {
+  border-color: rgba(255, 212, 92, 0.76);
+}
+
+.modal-title {
   margin: 4px 0 8px;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  font-size: clamp(1.48rem, 3.2vw, 2.08rem);
   font-weight: 900;
   color: var(--sun-gold);
 }
 
-.pause-subtitle {
-  margin: 0 0 20px;
-  font-size: clamp(0.84rem, 1.25vw, 0.94rem);
-  color: rgba(255, 248, 232, 0.82);
+.modal-complete .modal-title {
+  color: var(--leaf-lime);
 }
 
-.pause-actions {
+.modal-danger .modal-title {
+  color: #fb7185;
+}
+
+.modal-subtitle {
+  margin: 0 0 20px;
+  font-size: clamp(0.82rem, 1.22vw, 0.94rem);
+  line-height: 1.45;
+  color: rgba(255, 248, 232, 0.86);
+}
+
+.modal-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
 }
 
-.pause-actions .btn {
-  min-width: 196px;
+.modal-actions .btn {
+  min-width: 204px;
 }
 
 .stage-badge {

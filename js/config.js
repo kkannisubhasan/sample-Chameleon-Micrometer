@@ -19,6 +19,9 @@
     gridCellSize: 80,
     maxDeltaSeconds: 0.05,
     ambientMoteCount: 30,
+    totalLevels: 3,
+    maxDanger: 100,
+    targetMarbles: 2,
     showLayoutMarkers: true,
     worldBounds: Object.freeze({
       x: 0,
@@ -44,9 +47,12 @@
       cornerRadius: 26,
     }),
     screens: Object.freeze({
-      TITLE: "title",
-      STAGE: "stage",
-      PAUSED: "paused",
+      MENU: "MENU",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      LEVEL_COMPLETE: "LEVEL_COMPLETE",
+      GAME_OVER: "GAME_OVER",
+      GAME_WON: "GAME_WON",
     }),
     palette: Object.freeze({
       letterboxFill: "#061511",

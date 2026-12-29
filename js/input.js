@@ -50,8 +50,15 @@
   function createInputManager(canvasManager, options) {
     const opts = options || {};
     const canvas = canvasManager.canvas;
-    const getScreen = typeof opts.getScreen === "function" ? opts.getScreen : () => "stage";
-    const screens = opts.screens || { TITLE: "title", STAGE: "stage", PAUSED: "paused" };
+    const getScreen = typeof opts.getScreen === "function" ? opts.getScreen : () => "PLAYING";
+    const screens = opts.screens || {
+      MENU: "MENU",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      LEVEL_COMPLETE: "LEVEL_COMPLETE",
+      GAME_OVER: "GAME_OVER",
+      GAME_WON: "GAME_WON",
+    };
 
     const heldKeys = new Set();
     const pressedThisFrame = new Set();
@@ -186,9 +193,9 @@
         }
       }
 
-      // Title screen: only Enter (when not already on a focused button) starts the stage.
-      // Do not pollute heldKeys with inactive gameplay keys (e.g. R) while on Title.
-      if (currentScreen === screens.TITLE) {
+      // Menu screen: only Enter (when not already on a focused button) starts PLAYING.
+      // Do not pollute heldKeys with inactive gameplay keys (e.g. R) while on MENU.
+      if (currentScreen === screens.MENU) {
         if (!event.repeat && code === "Enter" && !onUiControl) {
           event.preventDefault();
           actionQueue.startFromTitle = true;
@@ -202,14 +209,18 @@
         pressedThisFrame.add(code);
       }
 
-      // Pause toggle via Escape works in both Stage and Paused states
-      if (isFirstPress && code === "Escape") {
+      // Pause toggle via Escape works ONLY in PLAYING and PAUSED states
+      if (
+        isFirstPress &&
+        code === "Escape" &&
+        (currentScreen === screens.PLAYING || currentScreen === screens.PAUSED)
+      ) {
         event.preventDefault();
         actionQueue.pause = true;
         return;
       }
 
-      // Restart via R works when appropriate (Stage or Paused, never on Title)
+      // Restart via R works when appropriate (never on MENU)
       if (isFirstPress && code === "KeyR") {
         event.preventDefault();
         actionQueue.restart = true;
@@ -218,7 +229,7 @@
 
       // Active gameplay confirmation via Space / Enter — isolated from focused menu buttons
       if (
-        currentScreen === screens.STAGE &&
+        currentScreen === screens.PLAYING &&
         isFirstPress &&
         (code === "Space" || code === "Enter") &&
         !onUiControl
@@ -291,7 +302,7 @@
      */
     function getSnapshot() {
       const screen = getScreen();
-      const gameplayActive = screen === screens.STAGE;
+      const gameplayActive = screen === screens.PLAYING;
       const rotationAxis = gameplayActive ? getRotationAxis() : 0;
 
       return {

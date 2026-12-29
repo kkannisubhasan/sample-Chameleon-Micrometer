@@ -4,81 +4,28 @@
   const CM = (global.ChameleonMicrometer = global.ChameleonMicrometer || {});
 
   /**
-   * Builds deterministic ambient mote state updated inside update(dt).
+   * Coordinates Chameleon Micrometer's centralized state machine (MENU, PLAYING,
+   * PAUSED, LEVEL_COMPLETE, GAME_OVER, GAME_WON), update gating, input polling,
+   * responsive resizing, and a strictly single requestAnimationFrame loop.
    */
-  function createInitialMotes(count, worldBounds) {
-    const motes = [];
-    for (let i = 0; i < count; i += 1) {
-      const seedA = Math.sin((i + 1) * 12.9898) * 43758.5453;
-      const seedB = Math.sin((i + 1) * 78.233) * 19341.123;
-      const seedC = Math.sin((i + 1) * 39.425) * 28471.91;
-      const rA = seedA - Math.floor(seedA);
-      const rB = seedB - Math.floor(seedB);
-      const rC = seedC - Math.floor(seedC);
-
-      const baseX = worldBounds.left + rA * worldBounds.width;
-      const baseY = worldBounds.top + rB * worldBounds.height;
-      const radius = 1.8 + rC * 3.4;
-
-      motes.push({
-        baseX,
-        baseY,
-        x: baseX,
-        y: baseY,
-        radius,
-        drawRadius: radius,
-        alpha: 0.45,
-        speed: 0.28 + rA * 0.45,
-        driftX: 16 + rB * 28,
-        driftY: 12 + rC * 22,
-        phase: rB * Math.PI * 2,
-        tint: i % 4 === 0
-          ? "#ffd45c"
-          : i % 4 === 1
-            ? "#a7e055"
-            : i % 4 === 2
-              ? "#2dd4bf"
-              : "#ff9bb5",
-      });
-    }
-    return motes;
-  }
-
-  /**
-   * Manages game state, screen transitions (title / stage / paused), input
-   * integration, responsive resizing, and separated update(dt) / render() loop.
-   */
-  function createGame(config, canvasManager, renderer, inputManager) {
+  function createGame(config, canvasManager, renderer, inputManager, stateManager) {
     const prefersReducedMotion =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const manager =
+      stateManager ||
+      CM.createStateManager(config);
+    const { STATES, state } = manager;
 
     const input =
       inputManager ||
       (typeof CM.createInputManager === "function"
         ? CM.createInputManager(canvasManager, {
-            screens: config.screens,
+            screens: STATES,
             getScreen: () => state.screen,
           })
         : null);
-
-    const state = {
-      screen: config.screens.TITLE,
-      elapsedSeconds: 0,
-      lastDeltaSeconds: 0,
-      frameCount: 0,
-      restartCount: 0,
-      confirmCount: 0,
-      running: false,
-      input: {
-        rotationAxis: 0,
-        pointerX: 0,
-        pointerY: 0,
-        pointerInsidePlayArea: false,
-        lastClick: null,
-      },
-      motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),
-    };
 
     let rafId = null;
     let lastTimestamp = 0;
@@ -86,57 +33,115 @@
 
     const ui = CM.createUIController(config, {
       getCurrentScreen: () => state.screen,
-      onEnterStage: () => setScreen(config.screens.STAGE),
+      onStartGame: () => startNewGame(),
       onTogglePause: () => togglePause(),
       onResume: () => resume(),
-      onRestart: () => restart(),
-      onReturnToTitle: () => setScreen(config.screens.TITLE),
+      onRestart: () => restartLevel(),
+      onNextLevel: () => nextLevel(),
+      onReturnToMenu: () => returnToMenu(),
     });
 
-    function setScreen(nextScreen) {
-      if (state.screen === nextScreen) {
-        return;
+    function syncUI() {
+      ui.setScreen(state.screen);
+      ui.updateHUD(manager.getSnapshot());
+    }
+
+    /**
+     * Centralized state transition gate. Rejects invalid transitions cleanly.
+     */
+    function setScreen(nextScreen, options) {
+      const result = manager.transitionTo(nextScreen, options);
+      if (!result.changed) {
+        return result;
       }
-      state.screen = nextScreen;
+
+      lastTimestamp = 0;
       if (input) {
         input.resetActions();
       }
-      ui.setScreen(nextScreen);
+      syncUI();
       render();
+      return result;
+    }
+
+    function startNewGame() {
+      manager.resetRun({ incrementRestartCount: false });
+      return setScreen(STATES.PLAYING);
     }
 
     function togglePause() {
-      if (state.screen === config.screens.STAGE) {
-        setScreen(config.screens.PAUSED);
-      } else if (state.screen === config.screens.PAUSED) {
-        setScreen(config.screens.STAGE);
+      if (state.screen === STATES.PLAYING) {
+        return setScreen(STATES.PAUSED);
       }
+      if (state.screen === STATES.PAUSED) {
+        return setScreen(STATES.PLAYING);
+      }
+      return { changed: false, from: state.screen, to: state.screen, reason: "disallowed-transition" };
     }
 
     function resume() {
-      if (state.screen === config.screens.PAUSED) {
-        setScreen(config.screens.STAGE);
+      if (state.screen === STATES.PAUSED) {
+        return setScreen(STATES.PLAYING);
       }
+      return { changed: false, from: state.screen, to: state.screen, reason: "disallowed-transition" };
     }
 
-    function restart() {
-      if (state.screen === config.screens.TITLE) {
-        return;
+    function restartLevel() {
+      if (state.screen === STATES.MENU) {
+        return { changed: false, from: state.screen, to: state.screen, reason: "disallowed-transition" };
       }
-      state.elapsedSeconds = 0;
-      state.frameCount = 0;
-      state.confirmCount = 0;
-      state.restartCount += 1;
-      state.motes = createInitialMotes(config.ambientMoteCount, config.worldBounds);
-      state.input.rotationAxis = 0;
-      state.input.lastClick = null;
-      state.screen = config.screens.STAGE;
 
-      if (input) {
-        input.resetActions();
+      if (state.screen === STATES.GAME_WON) {
+        manager.resetRun({ incrementRestartCount: true });
+      } else {
+        state.restartCount += 1;
+        manager.resetLevel(state.currentLevel);
       }
-      ui.setScreen(config.screens.STAGE);
-      render();
+
+      const result = setScreen(STATES.PLAYING);
+      if (!result.changed) {
+        lastTimestamp = 0;
+        if (input) {
+          input.resetActions();
+        }
+        syncUI();
+        render();
+      }
+      return result;
+    }
+
+    function nextLevel() {
+      if (state.screen !== STATES.LEVEL_COMPLETE) {
+        return { changed: false, from: state.screen, to: state.screen, reason: "disallowed-transition" };
+      }
+      if (state.currentLevel >= state.totalLevels) {
+        return setScreen(STATES.GAME_WON);
+      }
+      manager.resetLevel(state.currentLevel + 1);
+      return setScreen(STATES.PLAYING);
+    }
+
+    function completeLevel() {
+      if (state.screen !== STATES.PLAYING) {
+        return { changed: false, from: state.screen, to: state.screen, reason: "disallowed-transition" };
+      }
+      const next = state.currentLevel >= state.totalLevels
+        ? STATES.GAME_WON
+        : STATES.LEVEL_COMPLETE;
+      return setScreen(next);
+    }
+
+    function triggerGameOver() {
+      return setScreen(STATES.GAME_OVER);
+    }
+
+    function triggerGameWon() {
+      return setScreen(STATES.GAME_WON);
+    }
+
+    function returnToMenu() {
+      manager.resetRun({ incrementRestartCount: false });
+      return setScreen(STATES.MENU);
     }
 
     function consumeInput() {
@@ -151,8 +156,8 @@
       state.input.pointerInsidePlayArea = snapshot.pointer.insidePlayArea;
       state.input.lastClick = snapshot.pointer.lastClick;
 
-      if (snapshot.actions.startFromTitle && state.screen === config.screens.TITLE) {
-        setScreen(config.screens.STAGE);
+      if (snapshot.actions.startFromTitle && state.screen === STATES.MENU) {
+        startNewGame();
         return;
       }
 
@@ -161,12 +166,13 @@
         return;
       }
 
-      if (snapshot.actions.restart) {
-        restart();
+      if (snapshot.actions.restart && state.screen !== STATES.MENU) {
+        restartLevel();
         return;
       }
 
-      if (snapshot.actions.confirm && state.screen === config.screens.STAGE) {
+      // Only active PLAYING accepts gameplay confirmation edges
+      if (snapshot.actions.confirm && manager.isGameplayUpdateAllowed(state.screen)) {
         state.confirmCount += 1;
       }
 
@@ -174,7 +180,9 @@
     }
 
     /**
-     * Advances simulation state by deltaSeconds (no drawing calls here).
+     * Advances state according to centralized update gating (zero draw calls).
+     * Gameplay updates (elapsedTime, danger, marble progress) run ONLY in PLAYING.
+     * Ambient updates freeze in PAUSED, LEVEL_COMPLETE, GAME_OVER, and GAME_WON.
      */
     function update(deltaSeconds) {
       const dt = Math.min(Math.max(deltaSeconds, 0), config.maxDeltaSeconds);
@@ -183,16 +191,21 @@
 
       consumeInput();
 
-      // Freeze ambient animation updates while paused
-      if (state.screen === config.screens.PAUSED) {
+      // Strict gameplay update gate
+      if (manager.isGameplayUpdateAllowed(state.screen)) {
+        state.elapsedTime += dt;
+      }
+
+      // Freeze ambient animation in paused / completed / end states
+      if (!manager.isAmbientUpdateAllowed(state.screen)) {
         return;
       }
 
       if (!prefersReducedMotion) {
-        state.elapsedSeconds += dt;
+        state.ambientTime += dt;
       }
 
-      const time = state.elapsedSeconds;
+      const time = state.ambientTime;
       for (const mote of state.motes) {
         const nextX = mote.baseX + Math.sin(time * mote.speed + mote.phase) * mote.driftX;
         const nextY = mote.baseY + Math.cos(time * mote.speed * 0.85 + mote.phase) * mote.driftY;
@@ -204,10 +217,14 @@
         mote.alpha = 0.22 + pulse * 0.48;
         mote.drawRadius = mote.radius * (0.8 + pulse * 0.35);
       }
+
+      if (state.screen === STATES.PLAYING) {
+        ui.updateHUD(manager.getSnapshot());
+      }
     }
 
     /**
-     * Renders the current state onto the HTML5 Canvas (no state mutation here).
+     * Renders the current frame strictly from state (zero state mutation).
      */
     function render() {
       renderer.render(state);
@@ -228,7 +245,9 @@
     }
 
     function frame(timestamp) {
-      if (!state.running) {
+      // Release current frame handle before scheduling the next (prevents stale handle lock)
+      rafId = null;
+      if (!state.running || document.hidden) {
         return;
       }
 
@@ -242,11 +261,14 @@
       update(rawDelta);
       render();
 
-      rafId = window.requestAnimationFrame(frame);
+      startLoop();
     }
 
+    /**
+     * Single-loop guard: never schedules a second rAF loop if one is already active.
+     */
     function startLoop() {
-      if (rafId !== null) {
+      if (rafId !== null || !state.running || document.hidden) {
         return;
       }
       rafId = window.requestAnimationFrame(frame);
@@ -261,6 +283,7 @@
 
     function start() {
       if (state.running) {
+        startLoop();
         return;
       }
       state.running = true;
@@ -268,7 +291,7 @@
         input.bind();
       }
       ui.bind();
-      ui.setScreen(state.screen);
+      syncUI();
       window.addEventListener("resize", handleResize);
       document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -299,25 +322,48 @@
     }
 
     return {
+      STATES,
       start,
       destroy,
       setScreen,
+      startNewGame,
       togglePause,
       resume,
-      restart,
+      restartLevel,
+      nextLevel,
+      completeLevel,
+      triggerGameOver,
+      triggerGameWon,
+      returnToMenu,
       update,
       render,
-      getState: () => ({
-        screen: state.screen,
-        elapsedSeconds: state.elapsedSeconds,
-        lastDeltaSeconds: state.lastDeltaSeconds,
-        frameCount: state.frameCount,
-        restartCount: state.restartCount,
-        confirmCount: state.confirmCount,
-        running: state.running,
-        moteCount: state.motes.length,
-        input: { ...state.input },
-      }),
+      isLoopActive: () => rafId !== null,
+      getState: () => manager.getSnapshot(),
+      setScore: (v) => {
+        const next = manager.setScore(v);
+        ui.updateHUD(manager.getSnapshot());
+        return next;
+      },
+      addScore: (d) => {
+        const next = manager.addScore(d);
+        ui.updateHUD(manager.getSnapshot());
+        return next;
+      },
+      setDanger: (v) => {
+        const next = manager.setDanger(v);
+        ui.updateHUD(manager.getSnapshot());
+        return next;
+      },
+      addDanger: (d) => {
+        const next = manager.addDanger(d);
+        ui.updateHUD(manager.getSnapshot());
+        return next;
+      },
+      setDeliveredMarbles: (c) => {
+        const next = manager.setDeliveredMarbles(c);
+        ui.updateHUD(manager.getSnapshot());
+        return next;
+      },
     };
   }
 

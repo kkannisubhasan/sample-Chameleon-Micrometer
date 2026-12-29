@@ -1161,7 +1161,7 @@
     }
 
     function render(state) {
-      const time = state.elapsedSeconds;
+      const time = state.ambientTime !== undefined ? state.ambientTime : state.elapsedSeconds;
 
       // Clear physical backing canvas (handles letterbox/pillarbox margins)
       canvasManager.resetTransform();
@@ -1188,8 +1188,8 @@
       // Layer 4: Ambient drifting pollen/firefly motes
       drawAmbientMotes(state.motes);
 
-      // Layer 5: Central puzzle clearing (Stage/Paused) or mascot framing (Title)
-      if (state.screen !== config.screens.TITLE) {
+      // Layer 5: Central puzzle clearing (non-MENU states) or mascot framing (MENU)
+      if (state.screen !== config.screens.MENU) {
         drawReservedPuzzleArea();
       } else {
         drawMascotChameleon(W - 210, H - 150, 0.72, time, true);
@@ -1197,7 +1197,7 @@
 
       // Layer 6: Foreground tropical framing foliage & Stage mascot on outer branch
       drawTropicalFramingFoliage(time);
-      if (state.screen !== config.screens.TITLE) {
+      if (state.screen !== config.screens.MENU) {
         // Perched on outer lower-right branch, strictly outside the 960x560 playArea
         drawMascotChameleon(W - 84, H - 118, 0.44, time, false);
       }
