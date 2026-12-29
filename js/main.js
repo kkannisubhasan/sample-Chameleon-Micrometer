@@ -12,17 +12,14 @@
     const canvasManager = CM.createCanvasManager(canvasElement, CM.CONFIG);
     const puzzleLayout = CM.createPuzzleLayout(CM.CONFIG.playArea);
     const stateManager = CM.createStateManager(CM.CONFIG);
+    const pigmentList = CM.pigments.getPigmentList();
+    stateManager.state.nodes = CM.pigments.createNodesFromLayout(puzzleLayout.pigmentNodes);
     const microBox = puzzleLayout.micrometer;
     const micrometer = CM.createMicrometer({
       x: microBox.track.x + microBox.track.width / 2,
       y: microBox.y + microBox.height / 2,
       radius: Math.min(48, Math.floor(microBox.height / 2) - 8),
-      pigments: [
-        { id: "lime", name: "Lime", color: CM.CONFIG.palette.nodeLime },
-        { id: "teal", name: "Teal", color: CM.CONFIG.palette.nodeTeal },
-        { id: "coral", name: "Coral", color: CM.CONFIG.palette.nodeCoral },
-        { id: "violet", name: "Violet", color: CM.CONFIG.palette.nodeViolet },
-      ],
+      pigments: pigmentList,
     });
     const renderer = CM.createRenderer(canvasManager, CM.CONFIG, puzzleLayout, micrometer);
 
@@ -37,7 +34,8 @@
       renderer,
       inputManager,
       stateManager,
-      micrometer
+      micrometer,
+      puzzleLayout
     );
 
     // Expose minimal handles for inspection or upcoming phase integration

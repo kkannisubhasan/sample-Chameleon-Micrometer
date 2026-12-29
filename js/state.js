@@ -106,6 +106,7 @@
         pointerInsidePlayArea: false,
         lastClick: null,
       },
+      nodes: [],
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),
     };
 
@@ -233,6 +234,7 @@
         confirmCount: state.confirmCount,
         running: state.running,
         moteCount: state.motes.length,
+        nodeCount: Array.isArray(state.nodes) ? state.nodes.length : 0,
         input: { ...state.input },
       };
     }

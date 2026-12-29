@@ -806,35 +806,85 @@
       ctx.restore();
     }
 
-    function drawPigmentNodeMarkers(nodes) {
-      ctx.save();
-      for (const node of nodes) {
-        const tint = P[node.tintKey] || P.markerNode;
+    function drawPigmentNodeMarkers(layoutNodes, stateNodes) {
+      const nodeMap = new Map();
+      if (Array.isArray(stateNodes)) {
+        for (const sn of stateNodes) {
+          if (sn && sn.id) {
+            nodeMap.set(sn.id, sn);
+          }
+        }
+      }
 
-        // Soft outer halo
-        ctx.fillStyle = "rgba(10, 42, 37, 0.9)";
+      ctx.save();
+      for (const spec of layoutNodes) {
+        const live = nodeMap.get(spec.id) || spec;
+        const pigment =
+          CM.pigments && typeof CM.pigments.getPigmentById === "function"
+            ? CM.pigments.getPigmentById(live.pigmentId)
+            : null;
+        const tint = pigment ? pigment.displayColor : (P[spec.tintKey] || P.markerNode);
+        const pigmentCode = pigment ? pigment.code : "?";
+
+        const charge = typeof live.charge === "number"
+          ? live.charge
+          : (typeof spec.initialCharge === "number" ? spec.initialCharge : 0);
+        const minC = Number.isFinite(live.minCharge) ? live.minCharge : 0;
+        const maxC = Number.isFinite(live.maxCharge) ? live.maxCharge : 100;
+        const ratio = maxC > minC ? Math.min(Math.max((charge - minC) / (maxC - minC), 0), 1) : 0;
+
+        // Dark socket backdrop
+        ctx.fillStyle = "rgba(8, 28, 23, 0.94)";
         ctx.beginPath();
-        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.arc(spec.x, spec.y, spec.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        // Dashed socket ring
-        ctx.setLineDash([5, 4]);
+        // Separate charge gauge track (white/slate ring independent from pigment fill)
+        ctx.strokeStyle = "rgba(255, 248, 232, 0.2)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(spec.x, spec.y, spec.radius + 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Charge progress arc (always ivory-gold, visually distinct from pigment colour)
+        if (ratio > 0) {
+          ctx.strokeStyle = "#ffd45c";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(
+            spec.x,
+            spec.y,
+            spec.radius + 4,
+            -Math.PI / 2,
+            -Math.PI / 2 + ratio * Math.PI * 2
+          );
+          ctx.stroke();
+        }
+
+        // Pigment ring
         ctx.strokeStyle = tint;
         ctx.lineWidth = 2.25;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.arc(spec.x, spec.y, spec.radius, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
 
-        // Inner pigment preview dot
+        // Inner pigment identity core + code letter
         ctx.fillStyle = tint;
-        ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, node.radius * 0.48, 0, Math.PI * 2);
+        ctx.arc(spec.x, spec.y, spec.radius * 0.62, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = 1;
 
-        drawMarkerTag(node.label, node.x, node.y + node.radius + 15, tint);
+        ctx.fillStyle = "#081c17";
+        ctx.font = "800 12px 'Trebuchet MS', 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pigmentCode, spec.x, spec.y + 0.5);
+        ctx.textBaseline = "alphabetic";
+
+        // Separate label (node id + charge readout)
+        drawMarkerTag(spec.label, spec.x, spec.y - spec.radius - 10, tint);
+        drawMarkerTag(`${Math.round(charge)}%`, spec.x, spec.y + spec.radius + 17, "#ffd45c");
       }
       ctx.restore();
     }
@@ -1071,7 +1121,7 @@
      * Renders the unobstructed central puzzle area with clean contrast and
      * optional temporary markers driven strictly by puzzleLayout data.
      */
-    function drawReservedPuzzleArea() {
+    function drawReservedPuzzleArea(state) {
       const { x, y, width, height, left, top, right, bottom, cornerRadius } = playArea;
       const cell = config.gridCellSize;
 
@@ -1128,7 +1178,7 @@
           // Draw order: rails -> bridges -> nodes/starts/destinations -> eyes -> legend
           drawRailMarkers(layout.rails);
           drawBridgeMarkers(layout.bridges);
-          drawPigmentNodeMarkers(layout.pigmentNodes);
+          drawPigmentNodeMarkers(layout.pigmentNodes, state && state.nodes);
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
           drawPredatorEyeMarkers(layout.predatorEyes);
@@ -1251,7 +1301,7 @@
 
       // Layer 5: Central puzzle clearing (non-MENU states) or mascot framing (MENU)
       if (state.screen !== config.screens.MENU) {
-        drawReservedPuzzleArea();
+        drawReservedPuzzleArea(state);
       } else {
         drawMascotChameleon(W - 210, H - 150, 0.72, time, true);
       }

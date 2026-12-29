@@ -8,7 +8,7 @@
    * PAUSED, LEVEL_COMPLETE, GAME_OVER, GAME_WON), update gating, input polling,
    * responsive resizing, and a strictly single requestAnimationFrame loop.
    */
-  function createGame(config, canvasManager, renderer, inputManager, stateManager, micrometerComponent) {
+  function createGame(config, canvasManager, renderer, inputManager, stateManager, micrometerComponent, puzzleLayout) {
     const prefersReducedMotion =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,6 +18,17 @@
       CM.createStateManager(config);
     const { STATES, state } = manager;
     const micrometer = micrometerComponent || null;
+    const layout = puzzleLayout || null;
+
+    function resetNodesFromLayout() {
+      if (layout && CM.pigments && typeof CM.pigments.createNodesFromLayout === "function") {
+        state.nodes = CM.pigments.createNodesFromLayout(layout.pigmentNodes);
+      }
+    }
+
+    if ((!Array.isArray(state.nodes) || state.nodes.length === 0) && layout) {
+      resetNodesFromLayout();
+    }
 
     if (!state.confirmedCalibration && micrometer) {
       const initial = micrometer.getState().committed;
@@ -93,6 +104,7 @@
 
     function startNewGame() {
       manager.resetRun({ incrementRestartCount: false });
+      resetNodesFromLayout();
       resetMicrometerToDefault();
       return setScreen(STATES.PLAYING);
     }
@@ -125,6 +137,7 @@
         state.restartCount += 1;
         manager.resetLevel(state.currentLevel);
       }
+      resetNodesFromLayout();
       resetMicrometerToDefault();
 
       const result = setScreen(STATES.PLAYING);
@@ -147,6 +160,7 @@
         return setScreen(STATES.GAME_WON);
       }
       manager.resetLevel(state.currentLevel + 1);
+      resetNodesFromLayout();
       resetMicrometerToDefault();
       return setScreen(STATES.PLAYING);
     }
@@ -171,6 +185,7 @@
 
     function returnToMenu() {
       manager.resetRun({ incrementRestartCount: false });
+      resetNodesFromLayout();
       resetMicrometerToDefault();
       return setScreen(STATES.MENU);
     }
@@ -395,10 +410,24 @@
       isLoopActive: () => rafId !== null,
       getState: () => ({
         ...manager.getSnapshot(),
+        nodes: Array.isArray(state.nodes) && CM.pigments
+          ? state.nodes.map((n) => CM.pigments.getNodeState(n))
+          : [],
         confirmedCalibration: state.confirmedCalibration
           ? { ...state.confirmedCalibration }
           : null,
       }),
+      getNodes: () =>
+        Array.isArray(state.nodes) && CM.pigments
+          ? state.nodes.map((n) => CM.pigments.getNodeState(n))
+          : [],
+      getNode: (nodeId) => {
+        if (!Array.isArray(state.nodes) || !CM.pigments) {
+          return null;
+        }
+        const match = state.nodes.find((n) => n.id === nodeId);
+        return match ? CM.pigments.getNodeState(match) : null;
+      },
       setScore: (v) => {
         const next = manager.setScore(v);
         ui.updateHUD(manager.getSnapshot());

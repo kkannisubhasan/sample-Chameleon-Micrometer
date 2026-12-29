@@ -7,10 +7,10 @@
   const TOP_OFFSET = -Math.PI / 2; // 0 rad points straight up (12 o'clock)
 
   const DEFAULT_PIGMENTS = Object.freeze([
-    Object.freeze({ id: "lime", name: "Lime", color: "#a7e055" }),
-    Object.freeze({ id: "teal", name: "Teal", color: "#2dd4bf" }),
-    Object.freeze({ id: "coral", name: "Coral", color: "#ff6b6b" }),
-    Object.freeze({ id: "violet", name: "Violet", color: "#c084fc" }),
+    Object.freeze({ id: "pigment_green", key: "green", name: "Green", code: "G", displayColor: "#38d36f", color: "#38d36f" }),
+    Object.freeze({ id: "pigment_blue", key: "blue", name: "Blue", code: "B", displayColor: "#38bdf8", color: "#38bdf8" }),
+    Object.freeze({ id: "pigment_yellow", key: "yellow", name: "Yellow", code: "Y", displayColor: "#facc15", color: "#facc15" }),
+    Object.freeze({ id: "pigment_violet", key: "violet", name: "Violet", code: "V", displayColor: "#c084fc", color: "#c084fc" }),
   ]);
 
   function normalizeAngle(angle) {

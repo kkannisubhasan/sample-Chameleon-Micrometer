@@ -11,6 +11,7 @@ sample-Chameleon-Micrometer/
 │   └── style.css       # Colourful jungle palette tokens, HUD strip & modal styles
 ├── js/
 │   ├── config.js       # Logical world (1280x720), playArea (960x560), level/metric defaults & palette
+│   ├── pigments.js     # Canonical pigments, separate node charge model, shift/charge rules & validators
 │   ├── layout.js       # Pure declarative puzzle layout data (zero drawing code)
 │   ├── state.js        # Centralized 6-state machine, transition table, update gating & resets
 │   ├── micrometer.js   # Reusable circular micrometer dial with pending/confirm separation
@@ -74,6 +75,24 @@ Reusable Canvas 2D dial (`CM.createMicrometer(options)`) centered inside the mic
 - **CW / CCW rotation:** Mouse/pointer drag calculates angle relative to dial center `(x, y)` using shortest-arc deltas across the 12 o'clock seam; keyboard (`ArrowLeft`/`A`, `ArrowRight`/`D`) triggers an immediate deterministic single step plus steady hold repeat without double-stepping.
 - **Smooth interpolation:** `visualAngle` eases toward `rotationAngle` via exponential smoothing along the shortest arc while keeping the logical step, pigment, and calibration value snapped and deterministic.
 - **Confirm-gated & inactive-safe:** Updates only preview state (`PENDING` badge) until `Space`/`Enter` triggers `confirm()` (`CONFIRMED`). All drag and keyboard rotation input is ignored outside active `PLAYING`, and duplicate `pointerdown` / repeated `keydown` events are suppressed.
+
+## Pigment Identities & Separate Node Charge (`js/pigments.js`)
+
+Canonical pigments with unique IDs and display colours (shared by layout nodes and the circular micrometer):
+
+| Key | Unique ID | Code | Display Colour |
+| --- | --- | --- | --- |
+| `green` | `pigment_green` | `G` | `#38d36f` |
+| `blue` | `pigment_blue` | `B` | `#38bdf8` |
+| `yellow` | `pigment_yellow` | `Y` | `#facc15` |
+| `violet` | `pigment_violet` | `V` | `#c084fc` |
+
+- **Strictly separate properties:** Each node stores `pigmentId` (identity/colour) and `charge` (finite scalar within `[minCharge, maxCharge]`) separately. Shifting pigment never alters charge, and updating charge never alters pigment.
+- **Explicit documented mappings:**
+  - `DEFAULT_PIGMENT_SHIFT_MAP`: `green ↔ blue ↔ yellow ↔ violet` cyclic graph (`next` / `prev`).
+  - `DEFAULT_CHARGE_CONFIG`: Bounds, default step (`25`), clamping, and `byPigmentDelta: null` (opt-in only).
+  - `DEFAULT_ADJUSTMENT_MAPPING`: Dual-channel mapping (`pigmentAction: "shift"`, `chargeAction: "none"`) so colour and charge remain independent unless explicitly configured.
+- **Helpers:** `createNode`, `createNodesFromLayout`, `getNodeState`, `getNodePigment`, `getNodeCharge`, `setNodePigment`, `shiftNodePigment`, `setNodeCharge`, `updateNodeCharge`, `applyAdjustmentToNode`, `validateNodeState`, `validateNodeCollection`, and `createNodeRuleSet`.
 
 ## Known Limitations
 

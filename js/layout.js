@@ -62,10 +62,42 @@
     ]);
 
     const pigmentNodes = Object.freeze([
-      Object.freeze({ id: "P1", label: "P1", x: nodeLeftX, y: laneTopY, radius: nodeR, tintKey: "nodeLime" }),
-      Object.freeze({ id: "P2", label: "P2", x: nodeRightX, y: laneTopY, radius: nodeR, tintKey: "nodeTeal" }),
-      Object.freeze({ id: "P3", label: "P3", x: nodeLeftX, y: laneBotY, radius: nodeR, tintKey: "nodeCoral" }),
-      Object.freeze({ id: "P4", label: "P4", x: nodeRightX, y: laneBotY, radius: nodeR, tintKey: "nodeViolet" }),
+      Object.freeze({
+        id: "P1",
+        label: "P1",
+        x: nodeLeftX,
+        y: laneTopY,
+        radius: nodeR,
+        pigmentId: "pigment_green",
+        initialCharge: 0,
+      }),
+      Object.freeze({
+        id: "P2",
+        label: "P2",
+        x: nodeRightX,
+        y: laneTopY,
+        radius: nodeR,
+        pigmentId: "pigment_blue",
+        initialCharge: 25,
+      }),
+      Object.freeze({
+        id: "P3",
+        label: "P3",
+        x: nodeLeftX,
+        y: laneBotY,
+        radius: nodeR,
+        pigmentId: "pigment_yellow",
+        initialCharge: 50,
+      }),
+      Object.freeze({
+        id: "P4",
+        label: "P4",
+        x: nodeRightX,
+        y: laneBotY,
+        radius: nodeR,
+        pigmentId: "pigment_violet",
+        initialCharge: 75,
+      }),
     ]);
 
     const rails = Object.freeze([
