@@ -951,6 +951,7 @@
       if (micrometer) {
         const dialState = micrometer.getState();
         const calText = dialState.calibrationValue.toFixed(1).padStart(5, "0");
+        const stepText = `S${String(dialState.selectedStep).padStart(2, "0")}/${dialState.stepCount}`;
         const statusText = dialState.hasPendingChange ? "PENDING" : "CONFIRMED";
         const statusColor = dialState.hasPendingChange ? "#ffd45c" : "#a7e055";
 
@@ -965,6 +966,12 @@
         ctx.font = "700 13px 'Trebuchet MS', 'Segoe UI', sans-serif";
         ctx.fillText(dialState.selectedPigment.name.toUpperCase(), micro.readout.x + 38, micro.readout.y + 28);
 
+        ctx.textAlign = "right";
+        ctx.fillStyle = "rgba(255, 248, 232, 0.56)";
+        ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(stepText, micro.readout.x + micro.readout.width - 12, micro.readout.y + 27);
+
+        ctx.textAlign = "left";
         ctx.fillStyle = "#ffd45c";
         ctx.font = "700 18px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.fillText(calText, micro.readout.x + 14, micro.readout.y + 54);

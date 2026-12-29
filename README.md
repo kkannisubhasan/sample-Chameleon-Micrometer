@@ -70,9 +70,10 @@ Implemented states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, 
 Reusable Canvas 2D dial (`CM.createMicrometer(options)`) centered inside the micrometer dock:
 
 - **Visual anatomy:** Dark contrast halo, machined brass/gold outer ring, recessed emerald inner dial, pigment sector arcs, 48 precision radial tick marks, committed-angle marker dot, tapered pointer needle, left/right direction indicators, and center selected pigment jewel display.
-- **Component state:** Stores `rotationAngle`, `selectedIndex`, `calibrationValue`, `activeDirection`, and a separate `committed` snapshot.
-- **Confirm-gated updates:** Rotating with `ArrowLeft`/`A`, `ArrowRight`/`D`, or dragging on the ring updates only the preview (`PENDING` badge). Puzzle data (`state.confirmedCalibration`) does not change until `confirm()` is triggered (`Space` or `Enter`).
-- **Update gating:** Only updates while in `PLAYING`; resets cleanly on level restart, level advance, and return to `MENU`.
+- **Component state:** Stores discrete `selectedStep` (`0..15`), exact logical `rotationAngle` (normalized `[0, 2π)`), smoothly interpolated `visualAngle`, `selectedIndex`, `calibrationValue` (`0.0..100.0`), `activeDirection`, and a separate `committed` snapshot.
+- **CW / CCW rotation:** Mouse/pointer drag calculates angle relative to dial center `(x, y)` using shortest-arc deltas across the 12 o'clock seam; keyboard (`ArrowLeft`/`A`, `ArrowRight`/`D`) triggers an immediate deterministic single step plus steady hold repeat without double-stepping.
+- **Smooth interpolation:** `visualAngle` eases toward `rotationAngle` via exponential smoothing along the shortest arc while keeping the logical step, pigment, and calibration value snapped and deterministic.
+- **Confirm-gated & inactive-safe:** Updates only preview state (`PENDING` badge) until `Space`/`Enter` triggers `confirm()` (`CONFIRMED`). All drag and keyboard rotation input is ignored outside active `PLAYING`, and duplicate `pointerdown` / repeated `keydown` events are suppressed.
 
 ## Known Limitations
 

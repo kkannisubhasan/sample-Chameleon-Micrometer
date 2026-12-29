@@ -22,6 +22,7 @@
     if (!state.confirmedCalibration && micrometer) {
       const initial = micrometer.getState().committed;
       state.confirmedCalibration = {
+        selectedStep: initial.selectedStep,
         rotationAngle: initial.rotationAngle,
         selectedIndex: initial.selectedIndex,
         calibrationValue: initial.calibrationValue,
@@ -82,6 +83,7 @@
       micrometer.reset(0);
       const committed = micrometer.getState().committed;
       state.confirmedCalibration = {
+        selectedStep: committed.selectedStep,
         rotationAngle: committed.rotationAngle,
         selectedIndex: committed.selectedIndex,
         calibrationValue: committed.calibrationValue,
@@ -179,6 +181,7 @@
       }
       const committed = micrometer.confirm();
       state.confirmedCalibration = {
+        selectedStep: committed.selectedStep,
         rotationAngle: committed.rotationAngle,
         selectedIndex: committed.selectedIndex,
         calibrationValue: committed.calibrationValue,
@@ -240,11 +243,12 @@
       const inputSnapshot = consumeInput();
 
       // Strict gameplay update gate
-      if (manager.isGameplayUpdateAllowed(state.screen)) {
+      const gameplayActive = manager.isGameplayUpdateAllowed(state.screen);
+      if (gameplayActive) {
         state.elapsedTime += dt;
-        if (micrometer) {
-          micrometer.update(dt, inputSnapshot);
-        }
+      }
+      if (micrometer) {
+        micrometer.update(dt, inputSnapshot, gameplayActive);
       }
 
       // Freeze ambient animation in paused / completed / end states

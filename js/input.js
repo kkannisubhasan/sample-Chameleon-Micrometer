@@ -124,7 +124,13 @@
 
     function handlePointerDown(event) {
       // Only respond to primary clicks originating directly on the canvas element
-      if (event.target !== canvas || event.button !== 0) {
+      // and ignore duplicate pointerdown events while already pressed.
+      if (event.target !== canvas || event.button !== 0 || pointer.isDown) {
+        return;
+      }
+
+      // Ignore canvas gameplay pointer presses outside active PLAYING state
+      if (getScreen() !== screens.PLAYING) {
         return;
       }
 
