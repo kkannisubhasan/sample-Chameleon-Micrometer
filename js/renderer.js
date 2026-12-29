@@ -4,91 +4,27 @@
   const CM = (global.ChameleonMicrometer = global.ChameleonMicrometer || {});
 
   /**
-   * Stateless Canvas 2D renderer for Chameleon Micrometer.
-   * Reads pre-updated state from game.update() and never mutates simulation state.
+   * Stateless layered Canvas 2D renderer for Chameleon Micrometer.
+   * Uses reusable procedural drawing helpers (no external images) and keeps
+   * the central play area clear and readable for rails, bridges, nodes, and
+   * the micrometer in upcoming phases.
    */
   function createRenderer(canvasManager, config) {
-    const { ctx, logicalWidth: W, logicalHeight: H, worldBounds, playArea } = canvasManager;
+    const {
+      ctx,
+      logicalWidth: W,
+      logicalHeight: H,
+      worldBounds,
+      playArea,
+    } = canvasManager;
+    const zones = config.reservedZones;
     const P = config.palette;
 
-    function fillChromaticWash(time) {
-      // Base vertical jungle gradient
-      const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
-      baseGrad.addColorStop(0, P.skyTop);
-      baseGrad.addColorStop(0.5, P.skyMid);
-      baseGrad.addColorStop(1, P.foliageDark);
-      ctx.fillStyle = baseGrad;
-      ctx.fillRect(0, 0, W, H);
+    /* ---------------------------------------------------------------------- */
+    /* Reusable botanical & environment primitives                            */
+    /* ---------------------------------------------------------------------- */
 
-      // Slow ambient chromatic light pools for a colourful jungle placeholder backdrop
-      const driftA = Math.sin(time * 0.25) * 70;
-      const driftB = Math.cos(time * 0.2) * 55;
-
-      const pools = [
-        { x: W * 0.2 + driftA, y: H * 0.26, r: 440, color: "rgba(45, 212, 191, 0.24)" },
-        { x: W * 0.8 - driftA * 0.8, y: H * 0.24, r: 420, color: "rgba(255, 212, 92, 0.20)" },
-        { x: W * 0.5 + driftB, y: H * 0.16, r: 380, color: "rgba(167, 224, 85, 0.20)" },
-        { x: W * 0.18 - driftB * 0.6, y: H * 0.78, r: 360, color: "rgba(179, 125, 255, 0.14)" },
-        { x: W * 0.82 + driftB * 0.5, y: H * 0.8, r: 360, color: "rgba(255, 107, 107, 0.14)" },
-      ];
-
-      for (const pool of pools) {
-        const grad = ctx.createRadialGradient(pool.x, pool.y, 18, pool.x, pool.y, pool.r);
-        grad.addColorStop(0, pool.color);
-        grad.addColorStop(1, "rgba(18, 66, 58, 0)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      // Angled canopy sunbeams
-      const sway = Math.sin(time * 0.35) * 16;
-      const beams = [
-        { x: 220 + sway * 0.6, w: 120, alpha: 0.08 },
-        { x: 520 - sway * 0.4, w: 185, alpha: 0.11 },
-        { x: 860 + sway * 0.5, w: 135, alpha: 0.08 },
-      ];
-
-      for (const beam of beams) {
-        const beamGrad = ctx.createLinearGradient(beam.x, 0, beam.x + 150, H);
-        beamGrad.addColorStop(0, `rgba(255, 240, 170, ${beam.alpha})`);
-        beamGrad.addColorStop(0.7, `rgba(167, 224, 85, ${beam.alpha * 0.35})`);
-        beamGrad.addColorStop(1, "rgba(255, 240, 170, 0)");
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(beam.x, 0);
-        ctx.lineTo(beam.x + beam.w, 0);
-        ctx.lineTo(beam.x + beam.w + 220, H);
-        ctx.lineTo(beam.x + 110, H);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-
-    function drawDistantHills() {
-      ctx.fillStyle = P.mistFar;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      ctx.lineTo(0, 440);
-      ctx.quadraticCurveTo(210, 345, 440, 428);
-      ctx.quadraticCurveTo(680, 318, 920, 412);
-      ctx.quadraticCurveTo(1120, 342, W, 405);
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = P.mistMid;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      ctx.lineTo(0, 520);
-      ctx.quadraticCurveTo(260, 435, 520, 515);
-      ctx.quadraticCurveTo(790, 420, 1040, 505);
-      ctx.quadraticCurveTo(1180, 470, W, 510);
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function drawLeaf(x, y, length, width, angle, color, highlightColor) {
+    function drawPointedLeaf(x, y, length, width, angle, color, veinColor) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
@@ -96,19 +32,273 @@
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(length * 0.48, -width, length, 0);
-      ctx.quadraticCurveTo(length * 0.48, width, 0, 0);
+      ctx.quadraticCurveTo(length * 0.42, -width, length, 0);
+      ctx.quadraticCurveTo(length * 0.42, width, 0, 0);
       ctx.closePath();
       ctx.fill();
 
-      if (highlightColor) {
-        ctx.strokeStyle = highlightColor;
-        ctx.lineWidth = 2;
+      if (veinColor) {
+        ctx.strokeStyle = veinColor;
+        ctx.lineWidth = Math.max(1.2, length * 0.012);
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.moveTo(length * 0.08, 0);
-        ctx.quadraticCurveTo(length * 0.5, -width * 0.08, length * 0.88, 0);
+        ctx.moveTo(length * 0.05, 0);
+        ctx.quadraticCurveTo(length * 0.5, -width * 0.05, length * 0.9, 0);
+        ctx.stroke();
+
+        // Subtle side veins
+        ctx.lineWidth = Math.max(0.8, length * 0.006);
+        for (const t of [0.28, 0.46, 0.64]) {
+          const vx = length * t;
+          const span = width * Math.sin(t * Math.PI) * 0.58;
+          ctx.beginPath();
+          ctx.moveTo(vx, 0);
+          ctx.lineTo(vx + length * 0.09, -span);
+          ctx.moveTo(vx, 0);
+          ctx.lineTo(vx + length * 0.09, span);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a stylized split tropical monstera leaf with fanned lobe notches.
+     */
+    function drawMonsteraLeaf(x, y, radius, angle, color, veinColor) {
+      const lobeCount = 4;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.12, 0);
+      ctx.quadraticCurveTo(radius * 0.25, -radius * 0.92, radius * 0.95, 0);
+      ctx.quadraticCurveTo(radius * 0.25, radius * 0.92, -radius * 0.12, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Carve stylized dark-edge splits using background-matched notches
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = veinColor || "rgba(195, 240, 130, 0.25)";
+      ctx.lineWidth = Math.max(1.4, radius * 0.02);
+      ctx.lineCap = "round";
+
+      // Center midrib
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.05, 0);
+      ctx.lineTo(radius * 0.86, 0);
+      ctx.stroke();
+
+      // Lateral ribs
+      for (let i = 1; i <= lobeCount; i += 1) {
+        const t = i / (lobeCount + 1);
+        const rx = radius * (0.1 + t * 0.68);
+        const ry = radius * Math.sin(t * Math.PI) * 0.56;
+        ctx.beginPath();
+        ctx.moveTo(rx - radius * 0.06, 0);
+        ctx.lineTo(rx + radius * 0.08, -ry);
+        ctx.moveTo(rx - radius * 0.06, 0);
+        ctx.lineTo(rx + radius * 0.08, ry);
         ctx.stroke();
       }
+
+      // Outer scalloped dark notch accents to read clearly as monstera splits
+      ctx.strokeStyle = "rgba(6, 21, 17, 0.55)";
+      ctx.lineWidth = Math.max(3, radius * 0.055);
+      for (let i = 1; i <= 3; i += 1) {
+        const t = 0.24 + i * 0.17;
+        const sx = radius * t;
+        const edgeY = radius * Math.sin(t * Math.PI) * 0.66;
+        ctx.beginPath();
+        ctx.moveTo(sx + radius * 0.06, -edgeY);
+        ctx.lineTo(sx - radius * 0.04, -edgeY * 0.34);
+        ctx.moveTo(sx + radius * 0.06, edgeY);
+        ctx.lineTo(sx - radius * 0.04, edgeY * 0.34);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws an arching palm frond made of paired fanning leaflets along a stem.
+     */
+    function drawPalmFrond(x, y, length, angle, curvature, leafletCount, color, stemColor) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      const cpX = length * 0.5;
+      const cpY = curvature;
+      const endX = length;
+      const endY = curvature * 0.35;
+
+      // Rachis stem
+      ctx.strokeStyle = stemColor || color;
+      ctx.lineWidth = Math.max(2.2, length * 0.018);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+      ctx.stroke();
+
+      // Fanning leaflets along curve
+      ctx.fillStyle = color;
+      for (let i = 1; i <= leafletCount; i += 1) {
+        const t = i / (leafletCount + 1);
+        const inv = 1 - t;
+        const px = inv * inv * 0 + 2 * inv * t * cpX + t * t * endX;
+        const py = inv * inv * 0 + 2 * inv * t * cpY + t * t * endY;
+        const dx = 2 * inv * cpX + 2 * t * (endX - cpX);
+        const dy = 2 * inv * cpY + 2 * t * (endY - cpY);
+        const tangent = Math.atan2(dy, dx);
+        const leafLen = length * (0.28 + 0.14 * Math.sin(t * Math.PI)) * (1 - t * 0.32);
+        const leafW = Math.max(4, leafLen * 0.16);
+
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(tangent + side * (0.92 - t * 0.28));
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(leafLen * 0.52, -side * leafW, leafLen, side * leafW * 0.2);
+          ctx.quadraticCurveTo(leafLen * 0.42, side * leafW * 0.55, 0, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a delicate fern sprig with tapering paired pinnae.
+     */
+    function drawFernSprig(x, y, length, angle, color, stemColor) {
+      drawPalmFrond(x, y, length, angle, -length * 0.08, 9, color, stemColor);
+    }
+
+    /**
+     * Draws a curved jungle branch with bark highlight, optional fork twig, and moss pads.
+     */
+    function drawBranch(opts) {
+      const {
+        startX,
+        startY,
+        cpX,
+        cpY,
+        endX,
+        endY,
+        thickness,
+        color,
+        highlightColor,
+        mossColor,
+        fork,
+      } = opts;
+
+      ctx.save();
+      ctx.lineCap = "round";
+
+      // Main bough shadow outline
+      ctx.strokeStyle = P.branchDark;
+      ctx.lineWidth = thickness + 5;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY + 2);
+      ctx.quadraticCurveTo(cpX, cpY + 2, endX, endY + 2);
+      ctx.stroke();
+
+      // Main bough body
+      ctx.strokeStyle = color || P.branchMain;
+      ctx.lineWidth = thickness;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+      ctx.stroke();
+
+      // Upper warm bark highlight
+      ctx.strokeStyle = highlightColor || P.branchHighlight;
+      ctx.lineWidth = Math.max(2, thickness * 0.26);
+      ctx.beginPath();
+      ctx.moveTo(startX, startY - thickness * 0.24);
+      ctx.quadraticCurveTo(cpX, cpY - thickness * 0.26, endX, endY - thickness * 0.18);
+      ctx.stroke();
+
+      // Optional fork twig
+      if (fork) {
+        ctx.strokeStyle = color || P.branchMain;
+        ctx.lineWidth = Math.max(4, thickness * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(fork.x, fork.y);
+        ctx.quadraticCurveTo(fork.cpX, fork.cpY, fork.endX, fork.endY);
+        ctx.stroke();
+      }
+
+      // Soft moss cushions along the upper curve
+      if (mossColor) {
+        ctx.fillStyle = mossColor;
+        for (const t of [0.3, 0.56]) {
+          const inv = 1 - t;
+          const mx = inv * inv * startX + 2 * inv * t * cpX + t * t * endX;
+          const my = inv * inv * startY + 2 * inv * t * cpY + t * t * endY - thickness * 0.42;
+          ctx.beginPath();
+          ctx.ellipse(mx, my, thickness * 0.85, thickness * 0.28, -0.06, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a gently swaying hanging vine with alternating leaf pairs and a curled tip.
+     */
+    function drawHangingVine(x, startY, length, swayAmp, swayFreq, phase, time, leafPairs) {
+      const sway = Math.sin(time * swayFreq + phase) * swayAmp;
+      const midX = x + sway * 0.65;
+      const midY = startY + length * 0.5;
+      const endX = x + sway * 1.15;
+      const endY = startY + length;
+
+      ctx.save();
+      ctx.lineCap = "round";
+
+      // Shadow strand
+      ctx.strokeStyle = P.vineDark;
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.moveTo(x, startY);
+      ctx.quadraticCurveTo(midX, midY, endX, endY);
+      ctx.stroke();
+
+      // Lighter vine highlight
+      ctx.strokeStyle = P.vineMid;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 0.5, startY);
+      ctx.quadraticCurveTo(midX - 0.5, midY, endX - 0.5, endY);
+      ctx.stroke();
+
+      // Small alternating leaves along vine
+      for (let i = 1; i <= leafPairs; i += 1) {
+        const t = i / (leafPairs + 1);
+        const inv = 1 - t;
+        const lx = inv * inv * x + 2 * inv * t * midX + t * t * endX;
+        const ly = inv * inv * startY + 2 * inv * t * midY + t * t * endY;
+        const side = i % 2 === 0 ? 1 : -1;
+        const angle = side > 0 ? 0.52 + sway * 0.008 : Math.PI - 0.52 + sway * 0.008;
+        drawPointedLeaf(lx, ly, 16 + (i % 2) * 5, 6.5, angle, P.vineLeaf, P.foliageVeinSoft);
+      }
+
+      // Curled tendril at tip
+      ctx.strokeStyle = P.vineMid;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(endX + (sway >= 0 ? 5 : -5), endY + 5, 6, 0, Math.PI * 1.45);
+      ctx.stroke();
 
       ctx.restore();
     }
@@ -136,51 +326,245 @@
       ctx.restore();
     }
 
-    function drawCanopyFraming(time) {
-      const sway = Math.sin(time * 0.9) * 0.025;
-
-      // Hanging side vines kept outside the centered play area margins
+    function drawMistyRidge(baseY, peaks, color, hazeTopColor) {
       ctx.save();
-      ctx.strokeStyle = P.vineDark;
-      ctx.lineWidth = 5;
-      ctx.lineCap = "round";
-
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(86, -10);
-      ctx.quadraticCurveTo(72 + Math.sin(time * 0.8) * 10, 145, 96 + Math.sin(time * 0.8) * 12, 275);
-      ctx.stroke();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, baseY);
+      for (let i = 0; i < peaks.length; i += 1) {
+        const peak = peaks[i];
+        ctx.quadraticCurveTo(peak.cpX, peak.cpY, peak.x, peak.y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
 
-      ctx.beginPath();
-      ctx.moveTo(W - 92, -10);
-      ctx.quadraticCurveTo(W - 76 + Math.cos(time * 0.7) * 9, 150, W - 102 + Math.cos(time * 0.7) * 11, 290);
-      ctx.stroke();
+      if (hazeTopColor) {
+        const haze = ctx.createLinearGradient(0, baseY - 110, 0, baseY + 120);
+        haze.addColorStop(0, "rgba(182, 232, 198, 0)");
+        haze.addColorStop(0.55, hazeTopColor);
+        haze.addColorStop(1, "rgba(182, 232, 198, 0)");
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, baseY - 110, W, 230);
+      }
       ctx.restore();
+    }
 
-      // Top-left foliage cluster
-      drawLeaf(-18, 22, 185, 68, 0.28 + sway, P.foliageDark, "rgba(155, 224, 83, 0.24)");
-      drawLeaf(-14, 78, 155, 54, 0.6 + sway * 0.8, P.foliageMid, "rgba(155, 224, 83, 0.30)");
-      drawLeaf(28, -8, 148, 50, 0.96 - sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+    function drawSilhouettePalm(baseX, baseY, height, leanX, crownRadius, color) {
+      ctx.save();
+      const topX = baseX + leanX;
+      const topY = baseY - height;
 
-      // Top-right foliage cluster
-      drawLeaf(W + 18, 20, 190, 70, Math.PI - 0.3 - sway, P.foliageDark, "rgba(155, 224, 83, 0.24)");
-      drawLeaf(W + 12, 82, 158, 55, Math.PI - 0.62 - sway * 0.7, P.foliageMid, "rgba(155, 224, 83, 0.28)");
-      drawLeaf(W - 32, -8, 146, 50, Math.PI - 0.96 + sway * 0.6, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(6, height * 0.045);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.quadraticCurveTo(baseX + leanX * 0.45, baseY - height * 0.55, topX, topY);
+      ctx.stroke();
 
-      // Bottom-left lush leaves
-      drawLeaf(-22, H - 10, 210, 76, -0.34 + sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.24)");
-      drawLeaf(24, H + 10, 178, 62, -0.82 - sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.30)");
-      drawLeaf(74, H + 8, 140, 46, -1.18 + sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+      // Fanning crown silhouettes
+      const angles = [-2.55, -2.05, -1.52, -0.98, -0.45, 0.05];
+      for (const ang of angles) {
+        drawPointedLeaf(topX, topY, crownRadius, crownRadius * 0.16, ang, color, null);
+      }
+      ctx.restore();
+    }
 
-      // Bottom-right lush leaves
-      drawLeaf(W + 22, H - 12, 210, 76, Math.PI + 0.35 - sway * 0.6, P.foliageDark, "rgba(155, 224, 83, 0.24)");
-      drawLeaf(W - 26, H + 10, 178, 62, Math.PI + 0.82 + sway * 0.5, P.foliageMid, "rgba(155, 224, 83, 0.30)");
-      drawLeaf(W - 76, H + 8, 140, 46, Math.PI + 1.18 - sway * 0.7, P.foliageBright, "rgba(255, 248, 232, 0.22)");
+    function drawSunbeam(topX, width, slant, alpha) {
+      ctx.save();
+      const grad = ctx.createLinearGradient(topX, 0, topX + slant * 0.7, H);
+      grad.addColorStop(0, `rgba(255, 244, 186, ${alpha})`);
+      grad.addColorStop(0.55, `rgba(176, 230, 118, ${alpha * 0.42})`);
+      grad.addColorStop(1, "rgba(255, 244, 186, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(topX, 0);
+      ctx.lineTo(topX + width, 0);
+      ctx.lineTo(topX + width + slant, H);
+      ctx.lineTo(topX + slant * 0.55, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
-      // Chromatic jungle blossom accents
-      drawBlossom(78, 114, 12, P.blossomCoral, P.blossomGold);
-      drawBlossom(W - 84, 120, 11, P.blossomViolet, P.blossomGold);
-      drawBlossom(118, H - 72, 11, P.blossomGold, P.blossomCoral);
-      drawBlossom(W - 122, H - 68, 12, P.blossomCoral, P.blossomGold);
+    function drawDappledLightSpot(x, y, radius, alpha, tint) {
+      ctx.save();
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, radius);
+      grad.addColorStop(0, `rgba(${tint}, ${alpha})`);
+      grad.addColorStop(1, `rgba(${tint}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* Layered scene composition                                              */
+    /* ---------------------------------------------------------------------- */
+
+    function drawSkyLayer(time) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, P.skyTop);
+      skyGrad.addColorStop(0.52, P.skyMid);
+      skyGrad.addColorStop(1, P.skyLow);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Slow ambient chromatic light pools for vibrant jungle depth
+      const driftA = Math.sin(time * 0.25) * 65;
+      const driftB = Math.cos(time * 0.19) * 52;
+
+      drawDappledLightSpot(W * 0.5 + driftB * 0.5, H * 0.14, 420, 0.22, "255, 232, 138");
+      drawDappledLightSpot(W * 0.16 + driftA, H * 0.26, 380, 0.22, "45, 212, 191");
+      drawDappledLightSpot(W * 0.84 - driftA * 0.8, H * 0.22, 370, 0.19, "167, 224, 85");
+      drawDappledLightSpot(W * 0.14 - driftB * 0.4, H * 0.82, 320, 0.13, "179, 125, 255");
+      drawDappledLightSpot(W * 0.86 + driftB * 0.4, H * 0.8, 320, 0.13, "255, 107, 107");
+
+      // Volumetric angled canopy sunbeams
+      const beamSway = Math.sin(time * 0.34) * 18;
+      drawSunbeam(180 + beamSway * 0.6, 120, 220, 0.085);
+      drawSunbeam(490 - beamSway * 0.4, 190, 250, 0.105);
+      drawSunbeam(860 + beamSway * 0.5, 135, 215, 0.08);
+    }
+
+    function drawDistantFoliageLayer() {
+      // Far atmospheric ridge
+      drawMistyRidge(
+        430,
+        [
+          { cpX: 190, cpY: 325, x: 420, y: 418 },
+          { cpX: 660, cpY: 300, x: 920, y: 406 },
+          { cpX: 1120, cpY: 332, x: W, y: 398 },
+        ],
+        P.ridgeFar,
+        P.hazeBand
+      );
+
+      // Far palm & canopy silhouettes (subtle depth behind mid ridges)
+      drawSilhouettePalm(96, 465, 210, 26, 74, P.silhouetteFar);
+      drawSilhouettePalm(W - 108, 455, 195, -24, 70, P.silhouetteFar);
+      drawSilhouettePalm(235, 490, 145, 16, 56, P.silhouetteMid);
+      drawSilhouettePalm(W - 245, 480, 150, -18, 56, P.silhouetteMid);
+
+      // Mid misty ridge
+      drawMistyRidge(
+        512,
+        [
+          { cpX: 250, cpY: 425, x: 520, y: 504 },
+          { cpX: 790, cpY: 410, x: 1040, y: 496 },
+          { cpX: 1185, cpY: 462, x: W, y: 502 },
+        ],
+        P.ridgeMid,
+        "rgba(167, 224, 140, 0.05)"
+      );
+
+      // Soft lower canopy bank
+      drawMistyRidge(
+        604,
+        [
+          { cpX: 300, cpY: 545, x: 640, y: 598 },
+          { cpX: 980, cpY: 542, x: W, y: 594 },
+        ],
+        P.ridgeNear,
+        null
+      );
+    }
+
+    function drawMidgroundBranchesAndVines(time) {
+      // Top-left sweeping branch framing outer corner
+      drawBranch({
+        startX: -24,
+        startY: 58,
+        cpX: 88,
+        cpY: 82,
+        endX: 176,
+        endY: 36,
+        thickness: 16,
+        mossColor: P.branchMoss,
+        fork: { x: 96, y: 72, cpX: 120, cpY: 116, endX: 146, endY: 142 },
+      });
+
+      // Top-right sweeping branch
+      drawBranch({
+        startX: W + 24,
+        startY: 52,
+        cpX: W - 94,
+        cpY: 86,
+        endX: W - 182,
+        endY: 34,
+        thickness: 16,
+        mossColor: P.branchMoss,
+        fork: { x: W - 104, y: 74, cpX: W - 128, cpY: 118, endX: W - 150, endY: 146 },
+      });
+
+      // Bottom-left mossy anchor branch
+      drawBranch({
+        startX: -26,
+        startY: H - 62,
+        cpX: 72,
+        cpY: H - 108,
+        endX: 158,
+        endY: H - 72,
+        thickness: 15,
+        mossColor: P.branchMoss,
+      });
+
+      // Bottom-right perch branch (holds the Stage mascot chameleon outside playArea)
+      drawBranch({
+        startX: W + 28,
+        startY: H - 78,
+        cpX: W - 64,
+        cpY: H - 128,
+        endX: W - 152,
+        endY: H - 102,
+        thickness: 15,
+        mossColor: P.branchMoss,
+      });
+
+      // Hanging vines strictly inside left/right outer margins (x < 148 or x > 1132)
+      drawHangingVine(54, -8, 250, 9, 0.85, 0.2, time, 4);
+      drawHangingVine(118, -8, 178, 11, 0.72, 1.4, time, 3);
+      drawHangingVine(W - 58, -8, 265, 9, 0.8, 2.3, time, 4);
+      drawHangingVine(W - 122, -8, 192, 10, 0.68, 3.8, time, 3);
+    }
+
+    function drawTropicalFramingFoliage(time) {
+      const sway = Math.sin(time * 0.9) * 0.022;
+
+      // Top-left cluster (kept in outer margin)
+      drawPalmFrond(-14, 18, 172, 0.28 + sway, 26, 6, P.foliageDeep, P.foliageDark);
+      drawMonsteraLeaf(-6, 74, 96, 0.42 + sway * 0.8, P.foliageMid, P.foliageVeinLight);
+      drawPointedLeaf(16, -6, 134, 42, 1.02 - sway * 0.6, P.foliageBright, P.foliageVeinSoft);
+      drawFernSprig(-8, 178, 128, 0.34 + sway * 0.5, P.foliageEmerald, P.foliageMid);
+
+      // Top-right cluster
+      drawPalmFrond(W + 14, 16, 174, Math.PI - 0.28 - sway, -26, 6, P.foliageDeep, P.foliageDark);
+      drawMonsteraLeaf(W + 6, 78, 94, Math.PI - 0.44 - sway * 0.8, P.foliageMid, P.foliageVeinLight);
+      drawPointedLeaf(W - 18, -6, 132, 42, Math.PI - 1.0 + sway * 0.6, P.foliageBright, P.foliageVeinSoft);
+      drawFernSprig(W + 8, 186, 126, Math.PI - 0.32 - sway * 0.5, P.foliageEmerald, P.foliageMid);
+
+      // Bottom-left cluster
+      drawMonsteraLeaf(-12, H - 14, 124, -0.46 + sway * 0.6, P.foliageDark, P.foliageVeinLight);
+      drawPalmFrond(-18, H + 4, 188, -0.78 - sway * 0.4, -22, 6, P.foliageMid, P.foliageDark);
+      drawFernSprig(42, H + 8, 138, -1.12 + sway * 0.6, P.foliageBright, P.foliageMid);
+      drawPointedLeaf(96, H + 6, 112, 34, -1.35 - sway * 0.5, P.foliageLime, P.foliageVeinSoft);
+
+      // Bottom-right cluster
+      drawMonsteraLeaf(W + 12, H - 12, 124, Math.PI + 0.48 - sway * 0.6, P.foliageDark, P.foliageVeinLight);
+      drawPalmFrond(W + 18, H + 6, 188, Math.PI + 0.8 + sway * 0.4, 22, 6, P.foliageMid, P.foliageDark);
+      drawFernSprig(W - 44, H + 8, 138, Math.PI + 1.14 - sway * 0.6, P.foliageBright, P.foliageMid);
+      drawPointedLeaf(W - 96, H + 6, 110, 32, Math.PI + 1.38 + sway * 0.5, P.foliageLime, P.foliageVeinSoft);
+
+      // Vibrant jungle blossoms placed safely outside the central play area
+      drawBlossom(84, 116, 12, P.blossomCoral, P.blossomGold);
+      drawBlossom(54, 246, 9, P.blossomGold, P.blossomCoral);
+      drawBlossom(W - 86, 124, 11, P.blossomViolet, P.blossomGold);
+      drawBlossom(W - 52, 268, 9, P.blossomCoral, P.blossomGold);
+      drawBlossom(118, H - 78, 11, P.blossomGold, P.blossomCoral);
+      drawBlossom(W - 124, H - 166, 10, P.blossomViolet, P.blossomGold);
     }
 
     function drawAmbientMotes(motes) {
@@ -195,54 +579,23 @@
       ctx.restore();
     }
 
-    function drawWorldBoundaryFrame() {
-      ctx.save();
-      ctx.strokeStyle = P.boundaryOuter;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(
-        worldBounds.left + 1.5,
-        worldBounds.top + 1.5,
-        worldBounds.width - 3,
-        worldBounds.height - 3
-      );
-      ctx.restore();
+    function drawLightingLayer(time) {
+      const shimmer = 0.03 + 0.02 * Math.sin(time * 0.8);
+
+      // Soft dappled warm canopy glints along outer upper canopy
+      drawDappledLightSpot(190, 96, 120, 0.08 + shimmer, "255, 232, 138");
+      drawDappledLightSpot(W - 210, 104, 130, 0.075 + shimmer, "255, 232, 138");
+      drawDappledLightSpot(W * 0.5, 48, 220, 0.09, "255, 244, 186");
+
+      // Subtle edge vignette keeps eye focused on the crisp central puzzle area
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.28, W * 0.5, H * 0.5, W * 0.68);
+      vig.addColorStop(0, "rgba(6, 21, 17, 0)");
+      vig.addColorStop(1, "rgba(6, 21, 17, 0.34)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
     }
 
-    /**
-     * Draws a decorative micrometer-inspired rule along the lower world margin.
-     */
-    function drawMicrometerBorderMotif() {
-      const startX = playArea.left + 80;
-      const endX = playArea.right - 80;
-      const y = H - 18;
-      const span = endX - startX;
-      const divisions = 40;
-
-      ctx.save();
-      ctx.strokeStyle = P.scaleGold;
-      ctx.lineWidth = 1.75;
-      ctx.beginPath();
-      ctx.moveTo(startX, y);
-      ctx.lineTo(endX, y);
-      ctx.stroke();
-
-      for (let i = 0; i <= divisions; i += 1) {
-        const x = startX + (span * i) / divisions;
-        const isMajor = i % 10 === 0;
-        const isMid = i % 5 === 0 && !isMajor;
-        const tickH = isMajor ? 11 : isMid ? 7 : 4;
-
-        ctx.strokeStyle = isMajor ? P.scaleGold : P.scaleTick;
-        ctx.lineWidth = isMajor ? 2 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y - tickH);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawMascotChameleon(cx, cy, scale, time) {
+    function drawMascotChameleon(cx, cy, scale, time, includeBranch) {
       const bob = Math.sin(time * 1.8) * 3;
       const tailShift = (Math.sin(time * 0.7) + 1) * 0.5;
 
@@ -250,23 +603,24 @@
       ctx.translate(cx, cy + bob);
       ctx.scale(scale, scale);
 
-      // Branch
-      ctx.strokeStyle = P.branchMain;
-      ctx.lineWidth = 18;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-170, 42);
-      ctx.quadraticCurveTo(0, 12, 165, 34);
-      ctx.stroke();
+      if (includeBranch) {
+        ctx.strokeStyle = P.branchMain;
+        ctx.lineWidth = 18;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-170, 42);
+        ctx.quadraticCurveTo(0, 12, 165, 34);
+        ctx.stroke();
 
-      ctx.strokeStyle = P.branchHighlight;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-150, 35);
-      ctx.quadraticCurveTo(0, 6, 140, 27);
-      ctx.stroke();
+        ctx.strokeStyle = P.branchHighlight;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-150, 35);
+        ctx.quadraticCurveTo(0, 6, 140, 27);
+        ctx.stroke();
 
-      drawLeaf(115, 22, 48, 16, -0.5, P.foliageLime, "rgba(255,255,255,0.28)");
+        drawPointedLeaf(115, 22, 48, 16, -0.5, P.foliageLime, P.foliageVeinSoft);
+      }
 
       // Curled tail
       ctx.strokeStyle = tailShift > 0.5 ? P.chameleonBody : P.chameleonStripe;
@@ -348,68 +702,40 @@
     }
 
     /**
-     * Renders the centered single-screen play area with a chromatic jungle
-     * placeholder interior, logical coordinate grid, and explicit boundaries.
+     * Renders the unobstructed central puzzle area with clean contrast and
+     * clearly reserved spaces for rails, bridges, nodes, and the micrometer.
      */
-    function drawPlayArea(time) {
-      const { x, y, width, height, left, top, right, bottom, centerX, centerY, cornerRadius } = playArea;
+    function drawReservedPuzzleArea() {
+      const { x, y, width, height, left, top, right, bottom, cornerRadius } = playArea;
+      const { board, rails, leftNodes, rightNodes, micrometer } = zones;
       const cell = config.gridCellSize;
 
       ctx.save();
 
-      // Outer ambient glow halo around play-area boundary
+      // Calm translucent shadow halo separating the readable puzzle plane from the jungle
       ctx.shadowColor = P.playAreaGlow;
-      ctx.shadowBlur = 24;
-      ctx.fillStyle = "rgba(8, 28, 23, 0.72)";
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = "rgba(7, 25, 21, 0.80)";
       ctx.beginPath();
       ctx.roundRect(x, y, width, height, cornerRadius);
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Clip interior content strictly to the centered play area bounds
+      // Clip interior cleanly
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(x, y, width, height, cornerRadius);
       ctx.clip();
 
-      // Chromatic jungle placeholder surface gradient
+      // Clean, low-noise chromatic emerald surface for high puzzle legibility
       const surfaceGrad = ctx.createLinearGradient(left, top, right, bottom);
-      surfaceGrad.addColorStop(0, "rgba(18, 72, 58, 0.90)");
-      surfaceGrad.addColorStop(0.5, "rgba(12, 50, 44, 0.92)");
-      surfaceGrad.addColorStop(1, "rgba(16, 44, 52, 0.90)");
+      surfaceGrad.addColorStop(0, "rgba(15, 58, 48, 0.92)");
+      surfaceGrad.addColorStop(0.5, "rgba(10, 42, 37, 0.95)");
+      surfaceGrad.addColorStop(1, "rgba(14, 42, 49, 0.93)");
       ctx.fillStyle = surfaceGrad;
       ctx.fillRect(x, y, width, height);
 
-      // Gentle chromatic accent wash drifting inside the clearing
-      const shift = Math.sin(time * 0.4) * 90;
-      const accentGradA = ctx.createRadialGradient(
-        centerX - 240 + shift,
-        top + 110,
-        24,
-        centerX - 240 + shift,
-        top + 110,
-        340
-      );
-      accentGradA.addColorStop(0, "rgba(167, 224, 85, 0.16)");
-      accentGradA.addColorStop(1, "rgba(167, 224, 85, 0)");
-      ctx.fillStyle = accentGradA;
-      ctx.fillRect(x, y, width, height);
-
-      const accentGradB = ctx.createRadialGradient(
-        centerX + 250 - shift * 0.7,
-        bottom - 90,
-        20,
-        centerX + 250 - shift * 0.7,
-        bottom - 90,
-        320
-      );
-      accentGradB.addColorStop(0, "rgba(45, 212, 191, 0.16)");
-      accentGradB.addColorStop(0.6, "rgba(179, 125, 255, 0.08)");
-      accentGradB.addColorStop(1, "rgba(45, 212, 191, 0)");
-      ctx.fillStyle = accentGradB;
-      ctx.fillRect(x, y, width, height);
-
-      // Subtle logical coordinate grid (12 x 7 cells @ 80px)
+      // Subtle logical 80px grid (12 x 7)
       ctx.strokeStyle = P.playAreaGrid;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -423,75 +749,143 @@
       }
       ctx.stroke();
 
-      // Subtle crosshair at exact logical center
-      ctx.strokeStyle = "rgba(255, 212, 92, 0.22)";
+      // Reserved upper board frame (rails, bridges, and nodes)
+      ctx.strokeStyle = P.zoneStroke;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(centerX - 18, centerY);
-      ctx.lineTo(centerX + 18, centerY);
-      ctx.moveTo(centerX, centerY - 18);
-      ctx.lineTo(centerX, centerY + 18);
+      ctx.roundRect(board.x, board.y, board.width, board.height, 16);
       ctx.stroke();
 
-      // Small mascot chameleon inside placeholder clearing
-      drawMascotChameleon(centerX, centerY - 22, 1.08, time);
+      // Subtle rail/bridge central horizontal band tint
+      ctx.fillStyle = P.zoneRailTint;
+      ctx.beginPath();
+      ctx.roundRect(rails.x, rails.y, rails.width, rails.height, 14);
+      ctx.fill();
 
-      // Clear placeholder typography
+      // Subtle dashed lane markers for left/right node anchors & rail/bridge center
+      ctx.save();
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.22)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(rails.x, rails.y, rails.width, rails.height, 14);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(167, 224, 85, 0.22)";
+      ctx.beginPath();
+      ctx.roundRect(leftNodes.x, leftNodes.y, leftNodes.width, leftNodes.height, 12);
+      ctx.roundRect(rightNodes.x, rightNodes.y, rightNodes.width, rightNodes.height, 12);
+      ctx.stroke();
+      ctx.restore();
+
+      // Reserved lower micrometer dock band
+      ctx.fillStyle = P.zoneMicroTint;
+      ctx.strokeStyle = P.zoneMicroBorder;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(micrometer.x, micrometer.y, micrometer.width, micrometer.height, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle, unobtrusive reserve-space labels
+      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = P.zoneLabel;
       ctx.textAlign = "center";
-      ctx.fillStyle = P.creamText;
-      ctx.font = "700 22px 'Trebuchet MS', 'Segoe UI', sans-serif";
-      ctx.fillText("Main Gameplay Play Area", centerX, bottom - 84);
-
-      ctx.fillStyle = P.creamMuted;
-      ctx.font = "500 14px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillText("NODES", leftNodes.x + leftNodes.width / 2, leftNodes.y + 20);
+      ctx.fillText("NODES", rightNodes.x + rightNodes.width / 2, rightNodes.y + 20);
+      ctx.fillText("RESERVED: RAILS & BRIDGES", rails.x + rails.width / 2, rails.y + rails.height / 2 + 4);
       ctx.fillText(
-        `Fixed logical bounds: ${width} \u00d7 ${height} inside ${W} \u00d7 ${H} world (12 \u00d7 7 grid)`,
-        centerX,
-        bottom - 58
+        "RESERVED: MICROMETER DOCK",
+        micrometer.x + micrometer.width / 2,
+        micrometer.y + micrometer.height / 2 + 4
       );
 
-      // Subtle corner coordinate markers
-      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillStyle = "rgba(255, 212, 92, 0.56)";
+      // Corner coordinate indicators
+      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "rgba(255, 212, 92, 0.45)";
       ctx.textAlign = "left";
-      ctx.fillText(`(${left}, ${top})`, left + 18, top + 24);
+      ctx.fillText(`(${left}, ${top})`, left + 18, top + 16);
       ctx.textAlign = "right";
-      ctx.fillText(`(${right}, ${bottom})`, right - 18, bottom - 14);
+      ctx.fillText(`(${right}, ${bottom})`, right - 18, bottom - 8);
 
-      ctx.restore(); // end interior clip
+      ctx.restore(); // end clip
 
-      // Crisp play-area boundary stroke
+      // Crisp golden boundary outline
       ctx.strokeStyle = P.playAreaBorder;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.roundRect(x, y, width, height, cornerRadius);
       ctx.stroke();
 
-      // Boundary ruler ticks along left/right & top/bottom edges
-      ctx.strokeStyle = "rgba(255, 212, 92, 0.48)";
+      // Edge ruler ticks along play-area perimeter
+      ctx.strokeStyle = "rgba(255, 212, 92, 0.46)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (let gx = left + cell; gx < right; gx += cell) {
         ctx.moveTo(gx, top);
-        ctx.lineTo(gx, top + 8);
+        ctx.lineTo(gx, top + 7);
         ctx.moveTo(gx, bottom);
-        ctx.lineTo(gx, bottom - 8);
+        ctx.lineTo(gx, bottom - 7);
       }
       for (let gy = top + cell; gy < bottom; gy += cell) {
         ctx.moveTo(left, gy);
-        ctx.lineTo(left + 8, gy);
+        ctx.lineTo(left + 7, gy);
         ctx.moveTo(right, gy);
-        ctx.lineTo(right - 8, gy);
+        ctx.lineTo(right - 7, gy);
       }
       ctx.stroke();
 
       ctx.restore();
     }
 
+    function drawWorldBoundaryFrame() {
+      ctx.save();
+      ctx.strokeStyle = P.boundaryOuter;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        worldBounds.left + 1.5,
+        worldBounds.top + 1.5,
+        worldBounds.width - 3,
+        worldBounds.height - 3
+      );
+      ctx.restore();
+    }
+
+    function drawMicrometerBorderMotif() {
+      const startX = playArea.left + 80;
+      const endX = playArea.right - 80;
+      const y = H - 18;
+      const span = endX - startX;
+      const divisions = 40;
+
+      ctx.save();
+      ctx.strokeStyle = P.scaleGold;
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      ctx.moveTo(startX, y);
+      ctx.lineTo(endX, y);
+      ctx.stroke();
+
+      for (let i = 0; i <= divisions; i += 1) {
+        const x = startX + (span * i) / divisions;
+        const isMajor = i % 10 === 0;
+        const isMid = i % 5 === 0 && !isMajor;
+        const tickH = isMajor ? 11 : isMid ? 7 : 4;
+
+        ctx.strokeStyle = isMajor ? P.scaleGold : P.scaleTick;
+        ctx.lineWidth = isMajor ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - tickH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function render(state) {
       const time = state.elapsedSeconds;
 
-      // Clear physical backing canvas (handles letterbox/pillarbox margins seamlessly)
+      // Clear physical backing canvas (handles letterbox/pillarbox margins)
       canvasManager.resetTransform();
       ctx.fillStyle = P.letterboxFill;
       ctx.fillRect(0, 0, canvasManager.canvas.width, canvasManager.canvas.height);
@@ -504,24 +898,56 @@
       ctx.rect(worldBounds.left, worldBounds.top, worldBounds.width, worldBounds.height);
       ctx.clip();
 
-      fillChromaticWash(time);
-      drawDistantHills();
+      // Layer 1: Sky & volumetric canopy sunbeams
+      drawSkyLayer(time);
+
+      // Layer 2: Distant ridges, haze & palm silhouettes
+      drawDistantFoliageLayer();
+
+      // Layer 3: Midground branches & swaying hanging vines
+      drawMidgroundBranchesAndVines(time);
+
+      // Layer 4: Ambient drifting pollen/firefly motes
       drawAmbientMotes(state.motes);
 
+      // Layer 5: Central puzzle clearing (Stage) or mascot framing (Title)
       if (state.screen === config.screens.STAGE) {
-        drawPlayArea(time);
+        drawReservedPuzzleArea();
       } else {
-        drawMascotChameleon(W - 210, H - 150, 0.72, time);
+        drawMascotChameleon(W - 210, H - 150, 0.72, time, true);
       }
 
-      drawCanopyFraming(time);
+      // Layer 6: Foreground tropical framing foliage & Stage mascot on outer branch
+      drawTropicalFramingFoliage(time);
+      if (state.screen === config.screens.STAGE) {
+        // Perched on outer lower-right branch, strictly outside the 960x560 playArea
+        drawMascotChameleon(W - 84, H - 118, 0.44, time, false);
+      }
+
+      // Layer 7: Subtle canopy lighting, vignette & frame markings
+      drawLightingLayer(time);
       drawMicrometerBorderMotif();
       drawWorldBoundaryFrame();
 
       ctx.restore();
     }
 
-    return { render };
+    return {
+      render,
+      primitives: {
+        drawPointedLeaf,
+        drawMonsteraLeaf,
+        drawPalmFrond,
+        drawFernSprig,
+        drawBranch,
+        drawHangingVine,
+        drawBlossom,
+        drawMistyRidge,
+        drawSilhouettePalm,
+        drawSunbeam,
+        drawDappledLightSpot,
+      },
+    };
   }
 
   CM.createRenderer = createRenderer;
