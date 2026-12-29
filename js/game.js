@@ -270,8 +270,8 @@
       if (reduceAmt > 0) {
         manager.addDanger(-reduceAmt);
       }
-      // In Level 1 guided mode, confirming a valid route launches the marble automatically
-      if (state.levelConfig && state.levelConfig.id === "level_1" && CM.marbles && Array.isArray(state.marbles)) {
+      // Valid confirmation launches any idle marbles whose own route & bridge are currently valid
+      if (CM.marbles && Array.isArray(state.marbles)) {
         for (const m of state.marbles) {
           const route = CM.routes ? CM.routes.getRouteForMarble(state.routes, m) : null;
           if (m.state === CM.MARBLE_STATE.IDLE && (!route || CM.routes.canTraverseRoute(route, state.bridges).valid)) {

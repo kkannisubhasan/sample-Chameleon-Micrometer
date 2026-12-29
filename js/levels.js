@@ -73,7 +73,12 @@
       predatorTiming: Object.freeze({ hidden: 2.6, watching: 1.9, warning: 1.3, active: 1.7, dangerRate: 22 }),
       ambientDangerRate: 2.0,
       dangerThreshold: 100,
-      completion: Object.freeze({ requiredDeliveredMarbles: 2, requireValidRails: true }),
+      hints: Object.freeze([
+        "Twin Lanes: Keep charges unique on both rails and calibrate bridges B1 & B2.",
+        "Confirm calibration (Space/Enter) to launch eligible marbles across valid routes.",
+        "Deliver BOTH marbles (M1 & M2) to D1 and D2 to clear Level 2.",
+      ]),
+      completion: Object.freeze({ requiredDeliveredMarbles: 2, requireValidRails: true, requireValidRoute: true }),
     }),
 
     Object.freeze({
