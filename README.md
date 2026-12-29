@@ -13,6 +13,7 @@ sample-Chameleon-Micrometer/
 │   ├── config.js       # Logical world (1280x720), playArea (960x560), level/metric defaults & palette
 │   ├── layout.js       # Pure declarative puzzle layout data (zero drawing code)
 │   ├── state.js        # Centralized 6-state machine, transition table, update gating & resets
+│   ├── micrometer.js   # Reusable circular micrometer dial with pending/confirm separation
 │   ├── canvas.js       # Responsive HiDPI scaling, centering transform & boundary helpers
 │   ├── input.js        # Dedicated mouse, pointer, keyboard & UI-isolation input module
 │   ├── renderer.js     # 7-layer procedural jungle environment & temporary zone markers
@@ -63,6 +64,15 @@ Implemented states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, 
 - **Pause / Resume:** `Escape` toggles `PLAYING` ↔ `PAUSED`.
 - **Restart:** `R` restarts when outside `MENU` (ignored on `MENU` and when modifier keys like `Ctrl+R` are held).
 - **Pointer / Mouse:** Tracks logical coordinates, movement deltas, button press/release edges, `insidePlayArea`, and canvas-only `lastClick`.
+
+## Circular Micrometer (`js/micrometer.js`)
+
+Reusable Canvas 2D dial (`CM.createMicrometer(options)`) centered inside the micrometer dock:
+
+- **Visual anatomy:** Dark contrast halo, machined brass/gold outer ring, recessed emerald inner dial, pigment sector arcs, 48 precision radial tick marks, committed-angle marker dot, tapered pointer needle, left/right direction indicators, and center selected pigment jewel display.
+- **Component state:** Stores `rotationAngle`, `selectedIndex`, `calibrationValue`, `activeDirection`, and a separate `committed` snapshot.
+- **Confirm-gated updates:** Rotating with `ArrowLeft`/`A`, `ArrowRight`/`D`, or dragging on the ring updates only the preview (`PENDING` badge). Puzzle data (`state.confirmedCalibration`) does not change until `confirm()` is triggered (`Space` or `Enter`).
+- **Update gating:** Only updates while in `PLAYING`; resets cleanly on level restart, level advance, and return to `MENU`.
 
 ## Known Limitations
 

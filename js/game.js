@@ -8,7 +8,7 @@
    * PAUSED, LEVEL_COMPLETE, GAME_OVER, GAME_WON), update gating, input polling,
    * responsive resizing, and a strictly single requestAnimationFrame loop.
    */
-  function createGame(config, canvasManager, renderer, inputManager, stateManager) {
+  function createGame(config, canvasManager, renderer, inputManager, stateManager, micrometerComponent) {
     const prefersReducedMotion =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,6 +17,17 @@
       stateManager ||
       CM.createStateManager(config);
     const { STATES, state } = manager;
+    const micrometer = micrometerComponent || null;
+
+    if (!state.confirmedCalibration && micrometer) {
+      const initial = micrometer.getState().committed;
+      state.confirmedCalibration = {
+        rotationAngle: initial.rotationAngle,
+        selectedIndex: initial.selectedIndex,
+        calibrationValue: initial.calibrationValue,
+        pigment: micrometer.getSelectedPigment(),
+      };
+    }
 
     const input =
       inputManager ||
@@ -64,8 +75,23 @@
       return result;
     }
 
+    function resetMicrometerToDefault() {
+      if (!micrometer) {
+        return;
+      }
+      micrometer.reset(0);
+      const committed = micrometer.getState().committed;
+      state.confirmedCalibration = {
+        rotationAngle: committed.rotationAngle,
+        selectedIndex: committed.selectedIndex,
+        calibrationValue: committed.calibrationValue,
+        pigment: micrometer.getSelectedPigment(),
+      };
+    }
+
     function startNewGame() {
       manager.resetRun({ incrementRestartCount: false });
+      resetMicrometerToDefault();
       return setScreen(STATES.PLAYING);
     }
 
@@ -97,6 +123,7 @@
         state.restartCount += 1;
         manager.resetLevel(state.currentLevel);
       }
+      resetMicrometerToDefault();
 
       const result = setScreen(STATES.PLAYING);
       if (!result.changed) {
@@ -118,6 +145,7 @@
         return setScreen(STATES.GAME_WON);
       }
       manager.resetLevel(state.currentLevel + 1);
+      resetMicrometerToDefault();
       return setScreen(STATES.PLAYING);
     }
 
@@ -141,12 +169,27 @@
 
     function returnToMenu() {
       manager.resetRun({ incrementRestartCount: false });
+      resetMicrometerToDefault();
       return setScreen(STATES.MENU);
+    }
+
+    function commitMicrometerAdjustment() {
+      if (!micrometer) {
+        return null;
+      }
+      const committed = micrometer.confirm();
+      state.confirmedCalibration = {
+        rotationAngle: committed.rotationAngle,
+        selectedIndex: committed.selectedIndex,
+        calibrationValue: committed.calibrationValue,
+        pigment: committed.pigment,
+      };
+      return state.confirmedCalibration;
     }
 
     function consumeInput() {
       if (!input) {
-        return;
+        return null;
       }
       const snapshot = input.getSnapshot();
 
@@ -157,43 +200,51 @@
       state.input.lastClick = snapshot.pointer.lastClick;
 
       if (snapshot.actions.startFromTitle && state.screen === STATES.MENU) {
+        input.endFrame();
         startNewGame();
-        return;
+        return null;
       }
 
       if (snapshot.actions.pause) {
+        input.endFrame();
         togglePause();
-        return;
+        return null;
       }
 
       if (snapshot.actions.restart && state.screen !== STATES.MENU) {
+        input.endFrame();
         restartLevel();
-        return;
+        return null;
       }
 
       // Only active PLAYING accepts gameplay confirmation edges
       if (snapshot.actions.confirm && manager.isGameplayUpdateAllowed(state.screen)) {
         state.confirmCount += 1;
+        commitMicrometerAdjustment();
       }
 
       input.endFrame();
+      return snapshot;
     }
 
     /**
      * Advances state according to centralized update gating (zero draw calls).
-     * Gameplay updates (elapsedTime, danger, marble progress) run ONLY in PLAYING.
-     * Ambient updates freeze in PAUSED, LEVEL_COMPLETE, GAME_OVER, and GAME_WON.
+     * Gameplay updates (elapsedTime, danger, marble progress, micrometer preview)
+     * run ONLY in PLAYING. Ambient updates freeze in PAUSED / outcome states.
      */
     function update(deltaSeconds) {
       const dt = Math.min(Math.max(deltaSeconds, 0), config.maxDeltaSeconds);
       state.lastDeltaSeconds = dt;
       state.frameCount += 1;
 
-      consumeInput();
+      const inputSnapshot = consumeInput();
 
       // Strict gameplay update gate
       if (manager.isGameplayUpdateAllowed(state.screen)) {
         state.elapsedTime += dt;
+        if (micrometer) {
+          micrometer.update(dt, inputSnapshot);
+        }
       }
 
       // Freeze ambient animation in paused / completed / end states
@@ -338,7 +389,12 @@
       update,
       render,
       isLoopActive: () => rafId !== null,
-      getState: () => manager.getSnapshot(),
+      getState: () => ({
+        ...manager.getSnapshot(),
+        confirmedCalibration: state.confirmedCalibration
+          ? { ...state.confirmedCalibration }
+          : null,
+      }),
       setScore: (v) => {
         const next = manager.setScore(v);
         ui.updateHUD(manager.getSnapshot());

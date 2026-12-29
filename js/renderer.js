@@ -9,7 +9,7 @@
    * the central play area clear and readable for rails, bridges, nodes, and
    * the micrometer in upcoming phases.
    */
-  function createRenderer(canvasManager, config, puzzleLayout) {
+  function createRenderer(canvasManager, config, puzzleLayout, micrometerComponent) {
     const {
       ctx,
       logicalWidth: W,
@@ -22,6 +22,7 @@
       (typeof CM.createPuzzleLayout === "function"
         ? CM.createPuzzleLayout(playArea)
         : null);
+    const micrometer = micrometerComponent || null;
     const P = config.palette;
 
     /* ---------------------------------------------------------------------- */
@@ -927,7 +928,7 @@
       ctx.save();
 
       // Dock container
-      ctx.fillStyle = P.zoneMicroTint;
+      ctx.fillStyle = "rgba(8, 28, 23, 0.78)";
       ctx.strokeStyle = P.markerMicro;
       ctx.lineWidth = 1.75;
       ctx.beginPath();
@@ -935,43 +936,94 @@
       ctx.fill();
       ctx.stroke();
 
-      // Sub-zones: readout, scale track, handle
-      const parts = [
-        { box: micro.readout, label: "READOUT" },
-        { box: micro.track, label: "MICROMETER TRACK" },
-        { box: micro.handle, label: "HANDLE" },
-      ];
+      // Sub-zones: readout & handle containers
+      const boxes = [micro.readout, micro.handle];
+      for (const box of boxes) {
+        ctx.fillStyle = "rgba(11, 36, 29, 0.85)";
+        ctx.strokeStyle = "rgba(255, 212, 92, 0.42)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(box.x, box.y, box.width, box.height, 10);
+        ctx.fill();
+        ctx.stroke();
+      }
 
-      ctx.setLineDash([6, 5]);
-      for (const part of parts) {
+      if (micrometer) {
+        const dialState = micrometer.getState();
+        const calText = dialState.calibrationValue.toFixed(1).padStart(5, "0");
+        const statusText = dialState.hasPendingChange ? "PENDING" : "CONFIRMED";
+        const statusColor = dialState.hasPendingChange ? "#ffd45c" : "#a7e055";
+
+        // Left readout panel: live selected pigment swatch, calibration value & status
+        ctx.fillStyle = dialState.selectedPigment.color;
+        ctx.beginPath();
+        ctx.arc(micro.readout.x + 22, micro.readout.y + 24, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = P.creamText;
+        ctx.font = "700 13px 'Trebuchet MS', 'Segoe UI', sans-serif";
+        ctx.fillText(dialState.selectedPigment.name.toUpperCase(), micro.readout.x + 38, micro.readout.y + 28);
+
+        ctx.fillStyle = "#ffd45c";
+        ctx.font = "700 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(calText, micro.readout.x + 14, micro.readout.y + 54);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = statusColor;
+        ctx.font = "700 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(statusText, micro.readout.x + micro.readout.width - 12, micro.readout.y + 53);
+
+        // Right confirm cue panel
+        drawMarkerTag(
+          "CONFIRM",
+          micro.handle.x + micro.handle.width / 2,
+          micro.handle.y + 30,
+          "rgba(255, 248, 232, 0.72)"
+        );
+        drawMarkerTag(
+          "SPACE",
+          micro.handle.x + micro.handle.width / 2,
+          micro.handle.y + 49,
+          "#ffd45c"
+        );
+        drawMarkerTag(
+          "/ ENTER",
+          micro.handle.x + micro.handle.width / 2,
+          micro.handle.y + 64,
+          "rgba(255, 212, 92, 0.75)"
+        );
+
+        // Draw the circular micrometer dial clearly centered inside the track zone
+        micrometer.draw(ctx);
+      } else {
+        // Fallback placeholder track box if no micrometer instance was supplied
+        ctx.setLineDash([6, 5]);
         ctx.fillStyle = "rgba(255, 212, 92, 0.06)";
         ctx.strokeStyle = "rgba(255, 212, 92, 0.45)";
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.roundRect(part.box.x, part.box.y, part.box.width, part.box.height, 10);
+        ctx.roundRect(micro.track.x, micro.track.y, micro.track.width, micro.track.height, 10);
         ctx.fill();
         ctx.stroke();
-      }
-      ctx.setLineDash([]);
+        ctx.setLineDash([]);
 
-      // Faint ruler tick placeholders inside the micrometer track zone
-      ctx.strokeStyle = "rgba(255, 212, 92, 0.34)";
-      ctx.lineWidth = 1.2;
-      const trackBottom = micro.track.y + micro.track.height - 6;
-      ctx.beginPath();
-      const step = 28;
-      for (let tx = micro.track.x + 14; tx <= micro.track.x + micro.track.width - 14; tx += step) {
-        const major = Math.round((tx - micro.track.x - 14) / step) % 5 === 0;
-        ctx.moveTo(tx, trackBottom);
-        ctx.lineTo(tx, trackBottom - (major ? 14 : 7));
-      }
-      ctx.stroke();
-
-      for (const part of parts) {
         drawMarkerTag(
-          part.label,
-          part.box.x + part.box.width / 2,
-          part.box.y + part.box.height / 2 + 2,
+          "READOUT",
+          micro.readout.x + micro.readout.width / 2,
+          micro.readout.y + micro.readout.height / 2 + 2,
+          "rgba(255, 212, 92, 0.8)"
+        );
+        drawMarkerTag(
+          "MICROMETER TRACK",
+          micro.track.x + micro.track.width / 2,
+          micro.track.y + micro.track.height / 2 + 2,
+          "rgba(255, 212, 92, 0.8)"
+        );
+        drawMarkerTag(
+          "HANDLE",
+          micro.handle.x + micro.handle.width / 2,
+          micro.handle.y + micro.handle.height / 2 + 2,
           "rgba(255, 212, 92, 0.8)"
         );
       }
@@ -1066,16 +1118,18 @@
         ctx.stroke();
 
         if (config.showLayoutMarkers) {
-          // Draw order: rails -> bridges -> nodes/starts/destinations -> eyes -> micrometer -> legend
+          // Draw order: rails -> bridges -> nodes/starts/destinations -> eyes -> legend
           drawRailMarkers(layout.rails);
           drawBridgeMarkers(layout.bridges);
           drawPigmentNodeMarkers(layout.pigmentNodes);
           drawMarbleStartMarkers(layout.marbleStarts);
           drawDestinationMarkers(layout.destinations);
           drawPredatorEyeMarkers(layout.predatorEyes);
-          drawMicrometerMarkers(layout.micrometer);
           drawLayoutLegend(layout.legend, net);
         }
+
+        // Always render the micrometer dock & live circular micrometer dial
+        drawMicrometerMarkers(layout.micrometer);
       }
 
       // Corner coordinate indicators
