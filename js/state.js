@@ -111,6 +111,7 @@
       bridges: [],
       routes: [],
       marbles: [],
+      predators: [],
       railValidation: null,
       selectedNodeId: null,
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),

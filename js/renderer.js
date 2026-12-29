@@ -1450,7 +1450,12 @@
           drawDestinationMarkers(layout.destinations);
           drawRouteConnections(state && state.routes);
           drawMarbles(state && state.marbles);
-          drawPredatorEyeMarkers(layout.predatorEyes);
+          if (CM.predators && state && Array.isArray(state.predators) && state.predators.length > 0) {
+            CM.predators.drawPredators(ctx, state.predators);
+            CM.predators.drawDangerMeter(ctx, state.danger || 0, state.maxDanger || 100, playArea);
+          } else {
+            drawPredatorEyeMarkers(layout.predatorEyes);
+          }
           drawLayoutLegend(layout.legend, net);
         }
 

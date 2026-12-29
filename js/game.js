@@ -52,6 +52,9 @@
       if (layout && CM.marbles && typeof CM.marbles.createMarblesFromLayout === "function") {
         state.marbles = CM.marbles.createMarblesFromLayout(layout.marbleStarts, layout.destinations);
       }
+      if (layout && CM.predators && typeof CM.predators.createPredatorsFromLayout === "function") {
+        state.predators = CM.predators.createPredatorsFromLayout(layout.predatorEyes, state.currentLevel);
+      }
       refreshRailValidation();
     }
 
@@ -329,6 +332,12 @@
           const delivered = state.marbles.filter((m) => m.state === CM.MARBLE_STATE.DELIVERED).length;
           manager.setDeliveredMarbles(delivered);
         }
+        if (CM.predators && Array.isArray(state.predators)) {
+          const pRes = CM.predators.updatePredators(state.predators, dt);
+          if (pRes.dangerDelta > 0) {
+            manager.addDanger(pRes.dangerDelta);
+          }
+        }
       }
       if (micrometer) {
         micrometer.update(dt, inputSnapshot, gameplayActive);
@@ -517,6 +526,7 @@
       getBridges: () => (Array.isArray(state.bridges) ? state.bridges.map((b) => ({ ...b })) : []),
       getRoutes: () => (Array.isArray(state.routes) ? state.routes.map((r) => ({ ...r, bridgeIds: [...r.bridgeIds], blockedBridgeIds: [...r.blockedBridgeIds] })) : []),
       getMarbles: () => (Array.isArray(state.marbles) ? state.marbles.map((m) => ({ ...m })) : []),
+      getPredators: () => (Array.isArray(state.predators) ? state.predators.map((e) => ({ ...e })) : []),
       launchMarbles: (speed) => {
         if (CM.marbles && Array.isArray(state.marbles)) {
           for (const m of state.marbles) {
