@@ -207,12 +207,7 @@
       return setScreen(next);
     }
 
-    function triggerGameOver(reason) {
-      if (typeof reason === "string" && reason.trim()) {
-        state.failureReason = reason.trim();
-      } else if (!state.failureReason) {
-        state.failureReason = "Predator danger threshold reached.";
-      }
+    function triggerGameOver() {
       return setScreen(STATES.GAME_OVER);
     }
 
@@ -251,10 +246,6 @@
       }
       if (CM.routes && Array.isArray(state.routes)) {
         CM.routes.evaluateAllRoutes(state.routes, state.bridges);
-      }
-      if (CM.predators && CM.predators.DANGER_PLAYER_RULES) {
-        manager.addDanger(-CM.predators.DANGER_PLAYER_RULES.confirmReduction);
-        state.dangerLevel = CM.predators.getDangerLevel(state.danger, state.maxDanger);
       }
       return state.confirmedCalibration;
     }
@@ -339,23 +330,12 @@
             destinations: layout.destinations,
           });
           const delivered = state.marbles.filter((m) => m.state === CM.MARBLE_STATE.DELIVERED).length;
-          if (delivered > state.deliveredMarbles && CM.predators && CM.predators.DANGER_PLAYER_RULES) {
-            const newlyDelivered = delivered - state.deliveredMarbles;
-            manager.addDanger(-CM.predators.DANGER_PLAYER_RULES.deliveryReduction * newlyDelivered);
-          }
           manager.setDeliveredMarbles(delivered);
         }
         if (CM.predators && Array.isArray(state.predators)) {
           const pRes = CM.predators.updatePredators(state.predators, dt);
           if (pRes.dangerDelta > 0) {
             manager.addDanger(pRes.dangerDelta);
-          } else if (!pRes.anyActive && !pRes.anyWarning) {
-            manager.addDanger(-CM.predators.DANGER_PLAYER_RULES.calmDecayRate * dt);
-          }
-          state.dangerLevel = CM.predators.getDangerLevel(state.danger, state.maxDanger);
-          if (state.danger >= state.maxDanger) {
-            triggerGameOver("Danger threshold reached while predator eyes were active.");
-            return;
           }
         }
       }

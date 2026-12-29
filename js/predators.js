@@ -23,36 +23,6 @@
     3: Object.freeze({ hidden: 1.9, watching: 1.6, warning: 1.0, active: 2.0, dangerRate: 30 }),
   });
 
-  const DANGER_THRESHOLDS = Object.freeze({
-    CAUTION: 40,
-    WARNING: 70,
-    FAILURE: 100,
-  });
-
-  /**
-   * Explicit, unambiguous rules for how valid player actions affect danger:
-   *  - pause:          Freezes danger completely (no increase, no decay).
-   *  - validConfirm:   Confirming a valid micrometer adjustment reduces danger by 8.
-   *  - marbleDelivered: Delivering a marble reduces danger by 15.
-   *  - calmDecay:      When no eye is WARNING or ACTIVE, danger cools by 2/s.
-   */
-  const DANGER_PLAYER_RULES = Object.freeze({
-    confirmReduction: 8,
-    deliveryReduction: 15,
-    calmDecayRate: 2,
-    pauseFreezesDanger: true,
-  });
-
-  function getDangerLevel(danger, failureThreshold) {
-    const val = Number(danger) || 0;
-    const max = Math.max(1, Number(failureThreshold) || DANGER_THRESHOLDS.FAILURE);
-    const pct = (val / max) * 100;
-    if (pct >= 100) return "critical";
-    if (pct >= DANGER_THRESHOLDS.WARNING) return "warning";
-    if (pct >= DANGER_THRESHOLDS.CAUTION) return "caution";
-    return "safe";
-  }
-
   function getTimingForLevel(levelNumber) {
     const lvl = Math.max(1, Math.round(Number(levelNumber) || 1));
     return LEVEL_TIMINGS[lvl] || LEVEL_TIMINGS[3];
@@ -237,25 +207,10 @@
     ctx.stroke();
 
     if (ratio > 0) {
-      ctx.fillStyle = ratio >= DANGER_THRESHOLDS.WARNING / 100
-        ? "#fb7185"
-        : ratio >= DANGER_THRESHOLDS.CAUTION / 100
-          ? "#fb923c"
-          : "#facc15";
+      ctx.fillStyle = ratio > 0.7 ? "#fb7185" : ratio > 0.35 ? "#fb923c" : "#facc15";
       ctx.beginPath();
       ctx.roundRect(x, y, Math.max(6, barW * ratio), barH, 999);
       ctx.fill();
-    }
-
-    // Threshold tick markers (CAUTION @ 40%, WARNING @ 70%)
-    ctx.strokeStyle = "rgba(255, 248, 232, 0.55)";
-    ctx.lineWidth = 1;
-    for (const pct of [DANGER_THRESHOLDS.CAUTION, DANGER_THRESHOLDS.WARNING]) {
-      const tx = x + barW * (pct / 100);
-      ctx.beginPath();
-      ctx.moveTo(tx, y - 1);
-      ctx.lineTo(tx, y + barH + 1);
-      ctx.stroke();
     }
 
     ctx.font = "700 9px ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -266,14 +221,9 @@
   }
 
   CM.PREDATOR_STATE = PREDATOR_STATE;
-  CM.DANGER_THRESHOLDS = DANGER_THRESHOLDS;
-  CM.DANGER_PLAYER_RULES = DANGER_PLAYER_RULES;
   CM.predators = Object.freeze({
     STATE: PREDATOR_STATE,
     LEVEL_TIMINGS,
-    DANGER_THRESHOLDS,
-    DANGER_PLAYER_RULES,
-    getDangerLevel,
     getTimingForLevel,
     createPredatorEye,
     createPredatorsFromLayout,
