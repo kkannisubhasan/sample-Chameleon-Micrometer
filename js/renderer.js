@@ -791,35 +791,76 @@
     function drawBridgeMarkers(bridges) {
       ctx.save();
       for (const bridge of bridges) {
-        ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
-        ctx.strokeStyle = P.markerBridge;
-        ctx.lineWidth = 2;
+        const status = bridge.status || "valid";
+        const isBlocked = status === "blocked";
+        const isMisaligned = status === "misaligned";
+
+        const fillColor = isBlocked
+          ? "rgba(251, 113, 133, 0.28)"
+          : isMisaligned
+            ? "rgba(251, 146, 60, 0.24)"
+            : "rgba(56, 211, 111, 0.26)";
+        const strokeColor = isBlocked
+          ? "#fb7185"
+          : isMisaligned
+            ? "#fb923c"
+            : "#a7e055";
+        const hatchColor = isBlocked
+          ? "rgba(251, 113, 133, 0.72)"
+          : isMisaligned
+            ? "rgba(251, 146, 60, 0.65)"
+            : "rgba(167, 224, 85, 0.62)";
+
+        const offsetPx = isMisaligned ? (bridge.alignment || 0) * 6 : 0;
+        const bx = bridge.orientation === "vertical" ? bridge.x + offsetPx : bridge.x;
+        const by = bridge.orientation === "horizontal" ? bridge.y + offsetPx : bridge.y;
+
+        ctx.fillStyle = fillColor;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = isBlocked ? 2.5 : 2;
+        if (isMisaligned) {
+          ctx.setLineDash([6, 4]);
+        }
         ctx.beginPath();
-        ctx.roundRect(bridge.x, bridge.y, bridge.width, bridge.height, 4);
+        ctx.roundRect(bx, by, bridge.width, bridge.height, 4);
         ctx.fill();
         ctx.stroke();
+        ctx.setLineDash([]);
 
-        // Subtle plank / hatch lines distinguishing narrow bridges from rails
-        ctx.strokeStyle = "rgba(251, 146, 60, 0.52)";
+        // Vine plank hatches (crossed X-pattern when blocked)
+        ctx.strokeStyle = hatchColor;
         ctx.lineWidth = 1.25;
         ctx.beginPath();
         if (bridge.orientation === "horizontal") {
-          for (let px = bridge.x + 14; px < bridge.x + bridge.width - 4; px += 14) {
-            ctx.moveTo(px, bridge.y + 2);
-            ctx.lineTo(px, bridge.y + bridge.height - 2);
+          for (let px = bx + 14; px < bx + bridge.width - 4; px += 14) {
+            ctx.moveTo(px, by + 2);
+            ctx.lineTo(px, by + bridge.height - 2);
+          }
+          if (isBlocked) {
+            ctx.moveTo(bx + 6, by + 2);
+            ctx.lineTo(bx + bridge.width - 6, by + bridge.height - 2);
+            ctx.moveTo(bx + 6, by + bridge.height - 2);
+            ctx.lineTo(bx + bridge.width - 6, by + 2);
           }
         } else {
-          for (let py = bridge.y + 14; py < bridge.y + bridge.height - 4; py += 14) {
-            ctx.moveTo(bridge.x + 2, py);
-            ctx.lineTo(bridge.x + bridge.width - 2, py);
+          for (let py = by + 14; py < by + bridge.height - 4; py += 14) {
+            ctx.moveTo(bx + 2, py);
+            ctx.lineTo(bx + bridge.width - 2, py);
+          }
+          if (isBlocked) {
+            ctx.moveTo(bx + 2, by + 6);
+            ctx.lineTo(bx + bridge.width - 2, by + bridge.height - 6);
+            ctx.moveTo(bx + bridge.width - 2, by + 6);
+            ctx.lineTo(bx + 2, by + bridge.height - 6);
           }
         }
         ctx.stroke();
 
+        const suffix = isBlocked ? " !" : isMisaligned ? " ~" : "";
         if (bridge.orientation === "horizontal") {
-          drawMarkerTag(bridge.label, bridge.x + bridge.width / 2, bridge.y - 7, P.markerBridge);
+          drawMarkerTag(`${bridge.label}${suffix}`, bx + bridge.width / 2, by - 7, strokeColor);
         } else {
-          drawMarkerTag(bridge.label, bridge.x + bridge.width + 16, bridge.y + bridge.height / 2 + 4, P.markerBridge);
+          drawMarkerTag(`${bridge.label}${suffix}`, bx + bridge.width + 18, by + bridge.height / 2 + 4, strokeColor);
         }
       }
       ctx.restore();
@@ -1319,7 +1360,11 @@
         if (config.showLayoutMarkers) {
           // Draw order: rails -> bridges -> vines -> nodes/starts/destinations -> eyes -> legend
           drawRailMarkers(layout.rails, state && state.railValidation);
-          drawBridgeMarkers(layout.bridges);
+          drawBridgeMarkers(
+            state && Array.isArray(state.bridges) && state.bridges.length > 0
+              ? state.bridges
+              : layout.bridges
+          );
           drawVineConnections(state && state.nodes, state && state.selectedNodeId);
           drawPigmentNodeMarkers(
             layout.pigmentNodes,

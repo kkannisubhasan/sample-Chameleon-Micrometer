@@ -27,6 +27,9 @@
       } else {
         state.railValidation = { valid: true, railResults: [], conflictingRailIds: [], conflictingNodeIds: [] };
       }
+      if (CM.bridges && Array.isArray(state.bridges)) {
+        CM.bridges.evaluateAllBridges(state.bridges, state.railValidation);
+      }
       return state.railValidation;
     }
 
@@ -36,6 +39,9 @@
       }
       if (CM.rails && typeof CM.rails.createRailsForNodes === "function") {
         state.rails = CM.rails.createRailsForNodes(state.nodes);
+      }
+      if (layout && CM.bridges && typeof CM.bridges.createBridgesFromLayout === "function") {
+        state.bridges = CM.bridges.createBridgesFromLayout(layout.bridges);
       }
       refreshRailValidation();
     }
@@ -220,6 +226,12 @@
         calibrationValue: committed.calibrationValue,
         pigment: committed.pigment,
       };
+      if (CM.bridges && Array.isArray(state.bridges)) {
+        for (const bridge of state.bridges) {
+          CM.bridges.applyCalibrationToBridge(bridge, committed.calibrationValue);
+        }
+        CM.bridges.evaluateAllBridges(state.bridges, state.railValidation);
+      }
       return state.confirmedCalibration;
     }
 
@@ -481,6 +493,7 @@
       },
       getSelectedNodeId: () => state.selectedNodeId,
       getRails: () => (Array.isArray(state.rails) ? state.rails.map((r) => ({ ...r, nodeIds: [...r.nodeIds] })) : []),
+      getBridges: () => (Array.isArray(state.bridges) ? state.bridges.map((b) => ({ ...b })) : []),
       getRailValidation: () => state.railValidation || refreshRailValidation(),
       refreshRailValidation,
       setScore: (v) => {
