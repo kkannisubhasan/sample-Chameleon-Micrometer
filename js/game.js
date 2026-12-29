@@ -104,6 +104,7 @@
     const ui = CM.createUIController(config, {
       getCurrentScreen: () => state.screen,
       onStartGame: () => startNewGame(),
+      onSelectLevel: (levelNumber) => startAtLevel(levelNumber),
       onTogglePause: () => togglePause(),
       onResume: () => resume(),
       onRestart: () => restartLevel(),
@@ -151,6 +152,14 @@
 
     function startNewGame() {
       manager.resetRun({ incrementRestartCount: false });
+      resetNodesFromLayout();
+      resetMicrometerToDefault();
+      return setScreen(STATES.PLAYING);
+    }
+
+    function startAtLevel(levelNumber) {
+      manager.resetRun({ incrementRestartCount: false });
+      manager.resetLevel(levelNumber);
       resetNodesFromLayout();
       resetMicrometerToDefault();
       return setScreen(STATES.PLAYING);
@@ -536,6 +545,7 @@
       destroy,
       setScreen,
       startNewGame,
+      startAtLevel,
       togglePause,
       resume,
       restartLevel,

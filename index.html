@@ -41,13 +41,88 @@
             Single-screen chromatic jungle play area with fixed logical coordinates and a modular canvas loop.
           </p>
 
-          <div class="title-actions">
+          <div class="title-actions menu-actions">
             <button id="playButton" class="btn btn-primary" type="button">
-              Enter Clearing
+              Start Game
             </button>
+            <div class="menu-secondary-row">
+              <button id="levelSelectButton" class="btn btn-secondary" type="button">
+                Level Selection
+              </button>
+              <button id="howToPlayButton" class="btn btn-secondary" type="button">
+                How to Play
+              </button>
+              <button id="settingsButton" class="btn btn-secondary" type="button">
+                Settings
+              </button>
+            </div>
           </div>
 
-          <p class="hint-text">Press <kbd>Enter</kbd> to start &middot; <kbd>Esc</kbd> to return</p>
+          <p class="hint-text">Press <kbd>Enter</kbd> to start &middot; <kbd>Esc</kbd> to pause</p>
+        </div>
+      </div>
+
+      <!-- Level Selection Modal -->
+      <div id="levelSelectOverlay" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-label="Level selection" hidden>
+        <div class="modal-card modal-wide">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Choose Stage
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+          </div>
+          <h2 class="modal-title">Level Selection</h2>
+          <p class="modal-subtitle">Jump directly into any jungle clearing.</p>
+          <div id="levelGrid" class="level-grid">
+            <button class="btn btn-secondary level-card-btn" type="button" data-level="1">1. Sunlit Canopy</button>
+            <button class="btn btn-secondary level-card-btn" type="button" data-level="2">2. Twin Vine Crossing</button>
+            <button class="btn btn-secondary level-card-btn" type="button" data-level="3">3. Emerald Gauntlet</button>
+            <button class="btn btn-secondary level-card-btn" type="button" data-level="4">4. Apex Sanctuary</button>
+          </div>
+          <div class="modal-actions">
+            <button id="closeLevelSelectButton" class="btn btn-secondary" type="button">Back to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- How to Play Modal -->
+      <div id="howToPlayOverlay" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-label="How to play" hidden>
+        <div class="modal-card modal-wide">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Guide
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+          </div>
+          <h2 class="modal-title">How to Play</h2>
+          <ul class="guide-list">
+            <li><strong>Rotate Micrometer:</strong> Use <kbd>A</kbd>/<kbd>D</kbd>, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, or drag the circular dial to preview pigment &amp; bridge calibration.</li>
+            <li><strong>Confirm &amp; Launch:</strong> Press <kbd>Space</kbd> or <kbd>Enter</kbd> to commit calibration, align narrow bridges, reduce danger, and launch eligible marbles.</li>
+            <li><strong>Unique Rail Charges:</strong> Every rail must have unique charge values among its nodes — duplicate charges show warning rings and block confirmation.</li>
+            <li><strong>Predator Eyes:</strong> Watch blink/pulse cues before eyes turn <em>ACTIVE</em>. Deliver all marbles before danger hits 100%.</li>
+          </ul>
+          <div class="modal-actions">
+            <button id="closeHowToPlayButton" class="btn btn-primary" type="button">Got It</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Modal -->
+      <div id="settingsOverlay" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+        <div class="modal-card">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Preferences
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+          </div>
+          <h2 class="modal-title">Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Show Layout Markers</span>
+              <input id="toggleMarkersInput" type="checkbox" checked>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button id="closeSettingsButton" class="btn btn-primary" type="button">Done</button>
+          </div>
         </div>
       </div>
 

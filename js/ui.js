@@ -27,6 +27,17 @@
       gameOverOverlay: document.getElementById("gameOverOverlay"),
       gameWonOverlay: document.getElementById("gameWonOverlay"),
       playButton: document.getElementById("playButton"),
+      levelSelectButton: document.getElementById("levelSelectButton"),
+      howToPlayButton: document.getElementById("howToPlayButton"),
+      settingsButton: document.getElementById("settingsButton"),
+      levelSelectOverlay: document.getElementById("levelSelectOverlay"),
+      howToPlayOverlay: document.getElementById("howToPlayOverlay"),
+      settingsOverlay: document.getElementById("settingsOverlay"),
+      closeLevelSelectButton: document.getElementById("closeLevelSelectButton"),
+      closeHowToPlayButton: document.getElementById("closeHowToPlayButton"),
+      closeSettingsButton: document.getElementById("closeSettingsButton"),
+      toggleMarkersInput: document.getElementById("toggleMarkersInput"),
+      levelGrid: document.getElementById("levelGrid"),
       pauseButton: document.getElementById("pauseButton"),
       backButton: document.getElementById("backButton"),
       resumeButton: document.getElementById("resumeButton"),
@@ -92,6 +103,42 @@
     const onRestartClick = (e) => stopAndRun(e, handlers.onRestart);
     const onNextLevelClick = (e) => stopAndRun(e, handlers.onNextLevel);
 
+    function hideMenuSubmodals() {
+      if (el.levelSelectOverlay) el.levelSelectOverlay.hidden = true;
+      if (el.howToPlayOverlay) el.howToPlayOverlay.hidden = true;
+      if (el.settingsOverlay) el.settingsOverlay.hidden = true;
+    }
+
+    const onOpenLevelSelect = (e) => stopAndRun(e, () => {
+      hideMenuSubmodals();
+      if (el.levelSelectOverlay) el.levelSelectOverlay.hidden = false;
+    });
+    const onOpenHowToPlay = (e) => stopAndRun(e, () => {
+      hideMenuSubmodals();
+      if (el.howToPlayOverlay) el.howToPlayOverlay.hidden = false;
+    });
+    const onOpenSettings = (e) => stopAndRun(e, () => {
+      hideMenuSubmodals();
+      if (el.settingsOverlay) el.settingsOverlay.hidden = false;
+    });
+    const onCloseSubmodal = (e) => stopAndRun(e, () => {
+      hideMenuSubmodals();
+    });
+    const onLevelGridClick = (e) => {
+      const target = e && e.target;
+      if (!target || typeof target.getAttribute !== "function") return;
+      const lvl = Number(target.getAttribute("data-level"));
+      if (Number.isFinite(lvl) && lvl >= 1 && typeof handlers.onSelectLevel === "function") {
+        hideMenuSubmodals();
+        handlers.onSelectLevel(lvl);
+      }
+    };
+    const onToggleMarkers = () => {
+      if (el.toggleMarkersInput) {
+        config.showLayoutMarkers = Boolean(el.toggleMarkersInput.checked);
+      }
+    };
+
     function setText(node, value) {
       if (node && node.textContent !== value) {
         node.textContent = value;
@@ -147,6 +194,7 @@
       el.levelCompleteOverlay.hidden = !isLevelComplete;
       el.gameOverOverlay.hidden = !isGameOver;
       el.gameWonOverlay.hidden = !isGameWon;
+      hideMenuSubmodals();
 
       // Disable header stage buttons whenever a modal outcome/pause dialog is open
       const modalOpen = !isPlaying;
@@ -170,6 +218,14 @@
 
     const bindings = [
       [el.playButton, onStartClick],
+      [el.levelSelectButton, onOpenLevelSelect],
+      [el.howToPlayButton, onOpenHowToPlay],
+      [el.settingsButton, onOpenSettings],
+      [el.closeLevelSelectButton, onCloseSubmodal],
+      [el.closeHowToPlayButton, onCloseSubmodal],
+      [el.closeSettingsButton, onCloseSubmodal],
+      [el.levelGrid, onLevelGridClick],
+      [el.toggleMarkersInput, onToggleMarkers],
       [el.pauseButton, onPauseClick],
       [el.backButton, onMenuClick],
       [el.resumeButton, onResumeClick],
@@ -182,17 +238,17 @@
       [el.gameOverMenuButton, onMenuClick],
       [el.playAgainButton, onStartClick],
       [el.gameWonMenuButton, onMenuClick],
-    ];
+    ].filter(([node]) => Boolean(node));
 
     function bind() {
       for (const [node, handler] of bindings) {
-        node.addEventListener("click", handler);
+        node.addEventListener(node === el.toggleMarkersInput ? "change" : "click", handler);
       }
     }
 
     function destroy() {
       for (const [node, handler] of bindings) {
-        node.removeEventListener("click", handler);
+        node.removeEventListener(node === el.toggleMarkersInput ? "change" : "click", handler);
       }
     }
 
