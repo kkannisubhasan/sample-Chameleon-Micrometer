@@ -117,7 +117,9 @@
       );
       setText(
         el.gameOverSummary,
-        `Level ${levelText} \u00b7 Score ${scoreText} \u00b7 Danger ${dangerText} \u00b7 Marbles ${marblesText}`
+        snapshot.failureReason
+          ? `${snapshot.failureReason} (Level ${levelText} \u00b7 Score ${scoreText} \u00b7 Marbles ${marblesText})`
+          : `Level ${levelText} \u00b7 Score ${scoreText} \u00b7 Danger ${dangerText} \u00b7 Marbles ${marblesText}`
       );
       setText(
         el.gameWonSummary,
