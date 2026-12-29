@@ -1,21 +1,22 @@
 # Chameleon Micrometer
 
-Single-screen puzzle layout and layered HTML5 Canvas jungle environment built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries, build tools, or image dependencies.
+Single-screen puzzle layout, dedicated input system, and layered HTML5 Canvas jungle environment built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries, build tools, or image dependencies.
 
 ## Project Structure
 
 ```text
 sample-Chameleon-Micrometer/
-├── index.html          # Main entry point, canvas host, title & stage overlays
+├── index.html          # Main entry point, canvas host, title, stage & pause overlays
 ├── css/
 │   └── style.css       # Colourful jungle palette tokens, responsive layout & UI styles
 ├── js/
-│   ├── config.js       # Logical world (1280x720), playArea (960x560), marker toggle & palette
+│   ├── config.js       # Logical world (1280x720), playArea (960x560), screens & palette
 │   ├── layout.js       # Pure declarative puzzle layout data (zero drawing code)
-│   ├── canvas.js       # Responsive HiDPI scaling, centering transform, boundary & coordinate helpers
-│   ├── renderer.js     # 7-layer procedural jungle environment & temporary zone marker renderers
-│   ├── ui.js           # Overlay visibility, button bindings & keyboard shortcuts
-│   ├── game.js         # State updates, separate update(dt) / render() loop & ResizeObserver
+│   ├── canvas.js       # Responsive HiDPI scaling, centering transform & boundary helpers
+│   ├── input.js        # Dedicated mouse, pointer, keyboard & UI-isolation input module
+│   ├── renderer.js     # 7-layer procedural jungle environment & temporary zone markers
+│   ├── ui.js           # Overlay visibility, pause/resume/restart & button bindings
+│   ├── game.js         # State updates (title/stage/paused), input hook & update/render loop
 │   └── main.js         # Bootstraps modules once the DOM is ready
 └── README.md           # Project overview and run instructions
 ```
@@ -36,25 +37,33 @@ python -m http.server 8000
 
 Then open `http://localhost:8000` in your browser.
 
-## Puzzle Layout Zones (Pure Logical Coordinates)
+## Input Controls (`js/input.js`)
 
-All layout coordinates are computed proportionally from `playArea` (`960 × 560` inside `1280 × 720`) in `js/layout.js` with zero rendering logic, so resizing scales uniformly with no distortion:
+- **Micrometer rotation:** `ArrowLeft` / `A` (`-1`), `ArrowRight` / `D` (`+1`), opposing keys cancel to `0`.
+- **Confirm adjustment:** `Space` or `Enter` (only during active Stage when no UI button is focused).
+- **Pause / Resume:** `Escape` toggles between Stage and Pause overlay.
+- **Restart:** `R` restarts the Stage when in Stage or Paused (ignored on Title and ignored when modifier keys like `Ctrl+R` are held).
+- **Pointer / Mouse:** Tracks logical canvas position (`pointer.x`, `pointer.y`), movement delta (`deltaX`, `deltaY`), press/release edges, `insideCanvas`, `insidePlayArea`, and `lastClick` strictly from clicks originating on `<canvas>`.
+- **Browser & UI isolation:** Prevents browser scrolling for arrow keys and `Space`; keeps menu buttons and canvas controls strictly separated (`pointerdown` bound to canvas, focused UI buttons respected on `Enter`/`Space`, canvas refocused on entering Stage and clicking canvas, `event.repeat` ignored for edge actions, held keys cleared on window `blur` and tab `visibilitychange`).
+
+## Puzzle Layout Zones (`js/layout.js`)
+
+All coordinates live inside the fixed `playArea` (`960 × 560` within `1280 × 720`) with zero drawing code:
 
 - **Central network area (`networkArea`):** `x: 184, y: 104, w: 912, h: 384`.
-- **Marble start points (`marbleStarts`):** `S1` `(256, 200)` and `S2` `(256, 392)` (`r: 26`).
-- **Destinations (`destinations`):** `D1` `(1024, 200)` and `D2` `(1024, 392)` (`r: 28`).
-- **Pigment nodes (`pigmentNodes`):** `P1`–`P4` at `(448|832, 200|392)` (`r: 24`, tinted lime, teal, coral, violet).
-- **Rails (`rails`):** Horizontal corridors (`width: 28`) linking starts → pigment nodes → bridges → destinations (`R1`–`R6`).
-- **Narrow bridges (`bridges`):** Distinct narrower spans (`16px` thick) — `B1` & `B2` horizontal center spans plus vertical cross-bridge `B3`.
-- **Predator eyes (`predatorEyes`):** `E1` `(544, 296)` and `E2` `(736, 296)` watching the open pockets beside the central narrow bridges.
-- **Micrometer dock (`micrometer`):** `x: 184, y: 504, w: 912, h: 112` with dedicated `readout`, `track`, and `handle` sub-zones.
+- **Marble start points:** `S1` `(256, 200)` and `S2` `(256, 392)`.
+- **Destinations:** `D1` `(1024, 200)` and `D2` `(1024, 392)`.
+- **Pigment nodes:** `P1`–`P4` at `(448|832, 200|392)`.
+- **Rails:** `R1`–`R6` horizontal corridors (`width: 28`).
+- **Narrow bridges:** `B1`, `B2` horizontal center spans & `B3` vertical cross-bridge (`16px` thick).
+- **Predator eyes:** `E1` `(544, 296)` and `E2` `(736, 296)`.
+- **Micrometer dock:** `x: 184, y: 504, w: 912, h: 112` (`readout`, `track`, `handle` sub-zones).
 
-Toggle `CM.CONFIG.showLayoutMarkers` in `js/config.js` to show or hide the temporary blueprint markers and legend.
+Toggle `CM.CONFIG.showLayoutMarkers` in `js/config.js` to show or hide temporary markers.
 
 ## Known Limitations
 
-- **Layout & environment only:** No puzzle simulation, marble physics, colour mixing, bridge mechanics, predator eye tracking, scoring, or levels are implemented yet.
+- **Input & environment ready only:** Micrometer angle adjustment, marble physics, colour mixing, bridge rules, predator eye AI, scoring, and levels are not implemented yet.
 - **No audio, sprites, or persistence:** Zero external image or audio assets are used.
-- **Fixed 16:9 world framing:** Non-16:9 viewports preserve aspect ratio with dark jungle letterbox/pillarbox margins around the `1280 × 720` world.
-- **Modern browser features required:** Relies on `CanvasRenderingContext2D.roundRect()`, `ResizeObserver` (with `window.resize` fallback), CSS `clamp()`, and `backdrop-filter`.
+- **Fixed 16:9 world framing:** Non-16:9 viewports preserve aspect ratio with dark jungle letterbox/pillarbox margins.
 - **Global namespace instead of ES modules:** Enables direct `file://` opening without a local server.

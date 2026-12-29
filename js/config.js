@@ -46,6 +46,7 @@
     screens: Object.freeze({
       TITLE: "title",
       STAGE: "stage",
+      PAUSED: "paused",
     }),
     palette: Object.freeze({
       letterboxFill: "#061511",

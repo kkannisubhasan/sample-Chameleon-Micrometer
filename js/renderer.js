@@ -1188,8 +1188,8 @@
       // Layer 4: Ambient drifting pollen/firefly motes
       drawAmbientMotes(state.motes);
 
-      // Layer 5: Central puzzle clearing (Stage) or mascot framing (Title)
-      if (state.screen === config.screens.STAGE) {
+      // Layer 5: Central puzzle clearing (Stage/Paused) or mascot framing (Title)
+      if (state.screen !== config.screens.TITLE) {
         drawReservedPuzzleArea();
       } else {
         drawMascotChameleon(W - 210, H - 150, 0.72, time, true);
@@ -1197,7 +1197,7 @@
 
       // Layer 6: Foreground tropical framing foliage & Stage mascot on outer branch
       drawTropicalFramingFoliage(time);
-      if (state.screen === config.screens.STAGE) {
+      if (state.screen !== config.screens.TITLE) {
         // Perched on outer lower-right branch, strictly outside the 960x560 playArea
         drawMascotChameleon(W - 84, H - 118, 0.44, time, false);
       }

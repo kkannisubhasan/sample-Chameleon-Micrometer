@@ -14,6 +14,7 @@
         id="gameCanvas"
         width="1280"
         height="720"
+        tabindex="-1"
         role="img"
         aria-label="Colourful jungle scene canvas for Chameleon Micrometer"
       >
@@ -57,14 +58,49 @@
             <span class="badge-dot" aria-hidden="true"></span>
             Chameleon Micrometer
           </div>
-          <button id="backButton" class="btn btn-secondary" type="button">
-            Back to Title
-          </button>
+          <div class="stage-controls">
+            <button id="pauseButton" class="btn btn-secondary" type="button">
+              Pause
+            </button>
+            <button id="backButton" class="btn btn-secondary" type="button">
+              Back to Title
+            </button>
+          </div>
         </header>
 
         <div class="foundation-note" role="status">
-          <span class="note-label">Stage Ready</span>
-          <span class="note-text">960 &times; 560 clearing reserved for rails, bridges, nodes, and the micrometer.</span>
+          <span class="note-label">Controls</span>
+          <span class="note-text">
+            <kbd>A</kbd>/<kbd>D</kbd> or <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> rotate &middot;
+            <kbd>Space</kbd>/<kbd>Enter</kbd> confirm &middot;
+            <kbd>Esc</kbd> pause &middot;
+            <kbd>R</kbd> restart
+          </span>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="overlay pause-overlay" role="dialog" aria-modal="true" aria-label="Game paused" hidden>
+        <div class="pause-card">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Paused
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+          </div>
+          <h2 class="pause-title">Clearing Paused</h2>
+          <p class="pause-subtitle">Gameplay input is suspended until you resume.</p>
+          <div class="pause-actions">
+            <button id="resumeButton" class="btn btn-primary" type="button">
+              Resume
+            </button>
+            <button id="restartButton" class="btn btn-secondary" type="button">
+              Restart
+            </button>
+            <button id="pauseBackButton" class="btn btn-secondary" type="button">
+              Back to Title
+            </button>
+          </div>
+          <p class="hint-text">Press <kbd>Esc</kbd> to resume &middot; <kbd>R</kbd> to restart</p>
         </div>
       </div>
     </section>
@@ -84,6 +120,7 @@
   <script src="js/config.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/canvas.js"></script>
+  <script src="js/input.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/game.js"></script>

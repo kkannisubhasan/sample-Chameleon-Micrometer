@@ -45,20 +45,38 @@
   }
 
   /**
-   * Manages game state, screen transitions, responsive resizing, and a clean
-   * rendering loop with strictly separated update(dt) and render() functions.
+   * Manages game state, screen transitions (title / stage / paused), input
+   * integration, responsive resizing, and separated update(dt) / render() loop.
    */
-  function createGame(config, canvasManager, renderer) {
+  function createGame(config, canvasManager, renderer, inputManager) {
     const prefersReducedMotion =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const input =
+      inputManager ||
+      (typeof CM.createInputManager === "function"
+        ? CM.createInputManager(canvasManager, {
+            screens: config.screens,
+            getScreen: () => state.screen,
+          })
+        : null);
 
     const state = {
       screen: config.screens.TITLE,
       elapsedSeconds: 0,
       lastDeltaSeconds: 0,
       frameCount: 0,
+      restartCount: 0,
+      confirmCount: 0,
       running: false,
+      input: {
+        rotationAxis: 0,
+        pointerX: 0,
+        pointerY: 0,
+        pointerInsidePlayArea: false,
+        lastClick: null,
+      },
       motes: createInitialMotes(config.ambientMoteCount, config.worldBounds),
     };
 
@@ -69,8 +87,91 @@
     const ui = CM.createUIController(config, {
       getCurrentScreen: () => state.screen,
       onEnterStage: () => setScreen(config.screens.STAGE),
+      onTogglePause: () => togglePause(),
+      onResume: () => resume(),
+      onRestart: () => restart(),
       onReturnToTitle: () => setScreen(config.screens.TITLE),
     });
+
+    function setScreen(nextScreen) {
+      if (state.screen === nextScreen) {
+        return;
+      }
+      state.screen = nextScreen;
+      if (input) {
+        input.resetActions();
+      }
+      ui.setScreen(nextScreen);
+      render();
+    }
+
+    function togglePause() {
+      if (state.screen === config.screens.STAGE) {
+        setScreen(config.screens.PAUSED);
+      } else if (state.screen === config.screens.PAUSED) {
+        setScreen(config.screens.STAGE);
+      }
+    }
+
+    function resume() {
+      if (state.screen === config.screens.PAUSED) {
+        setScreen(config.screens.STAGE);
+      }
+    }
+
+    function restart() {
+      if (state.screen === config.screens.TITLE) {
+        return;
+      }
+      state.elapsedSeconds = 0;
+      state.frameCount = 0;
+      state.confirmCount = 0;
+      state.restartCount += 1;
+      state.motes = createInitialMotes(config.ambientMoteCount, config.worldBounds);
+      state.input.rotationAxis = 0;
+      state.input.lastClick = null;
+      state.screen = config.screens.STAGE;
+
+      if (input) {
+        input.resetActions();
+      }
+      ui.setScreen(config.screens.STAGE);
+      render();
+    }
+
+    function consumeInput() {
+      if (!input) {
+        return;
+      }
+      const snapshot = input.getSnapshot();
+
+      state.input.rotationAxis = snapshot.rotationAxis;
+      state.input.pointerX = snapshot.pointer.x;
+      state.input.pointerY = snapshot.pointer.y;
+      state.input.pointerInsidePlayArea = snapshot.pointer.insidePlayArea;
+      state.input.lastClick = snapshot.pointer.lastClick;
+
+      if (snapshot.actions.startFromTitle && state.screen === config.screens.TITLE) {
+        setScreen(config.screens.STAGE);
+        return;
+      }
+
+      if (snapshot.actions.pause) {
+        togglePause();
+        return;
+      }
+
+      if (snapshot.actions.restart) {
+        restart();
+        return;
+      }
+
+      if (snapshot.actions.confirm && state.screen === config.screens.STAGE) {
+        state.confirmCount += 1;
+      }
+
+      input.endFrame();
+    }
 
     /**
      * Advances simulation state by deltaSeconds (no drawing calls here).
@@ -79,6 +180,13 @@
       const dt = Math.min(Math.max(deltaSeconds, 0), config.maxDeltaSeconds);
       state.lastDeltaSeconds = dt;
       state.frameCount += 1;
+
+      consumeInput();
+
+      // Freeze ambient animation updates while paused
+      if (state.screen === config.screens.PAUSED) {
+        return;
+      }
 
       if (!prefersReducedMotion) {
         state.elapsedSeconds += dt;
@@ -103,15 +211,6 @@
      */
     function render() {
       renderer.render(state);
-    }
-
-    function setScreen(nextScreen) {
-      if (state.screen === nextScreen) {
-        return;
-      }
-      state.screen = nextScreen;
-      ui.setScreen(nextScreen);
-      render();
     }
 
     function handleResize() {
@@ -165,6 +264,9 @@
         return;
       }
       state.running = true;
+      if (input) {
+        input.bind();
+      }
       ui.bind();
       ui.setScreen(state.screen);
       window.addEventListener("resize", handleResize);
@@ -184,6 +286,9 @@
     function destroy() {
       state.running = false;
       stopLoop();
+      if (input) {
+        input.destroy();
+      }
       ui.destroy();
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -197,6 +302,9 @@
       start,
       destroy,
       setScreen,
+      togglePause,
+      resume,
+      restart,
       update,
       render,
       getState: () => ({
@@ -204,8 +312,11 @@
         elapsedSeconds: state.elapsedSeconds,
         lastDeltaSeconds: state.lastDeltaSeconds,
         frameCount: state.frameCount,
+        restartCount: state.restartCount,
+        confirmCount: state.confirmCount,
         running: state.running,
         moteCount: state.motes.length,
+        input: { ...state.input },
       }),
     };
   }
