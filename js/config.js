@@ -19,7 +19,7 @@
     gridCellSize: 80,
     maxDeltaSeconds: 0.05,
     ambientMoteCount: 30,
-    totalLevels: 3,
+    totalLevels: 4,
     maxDanger: 100,
     dangerThresholds: Object.freeze({
       caution: 35,
@@ -29,7 +29,7 @@
     dangerActions: Object.freeze({
       reduceOnValidConfirm: 12,
       reduceOnMarbleDelivery: 20,
-      ambientRateByLevel: Object.freeze({ 1: 1.5, 2: 2.5, 3: 3.5 }),
+      ambientRateByLevel: Object.freeze({ 1: 1.2, 2: 2.0, 3: 2.8, 4: 3.5 }),
     }),
     targetMarbles: 2,
     showLayoutMarkers: true,

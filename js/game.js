@@ -37,6 +37,21 @@
     }
 
     function resetNodesFromLayout() {
+      if (CM.levels && typeof CM.levels.loadLevel === "function") {
+        const loaded = CM.levels.loadLevel(state.currentLevel, layout);
+        state.levelConfig = loaded.config;
+        state.nodes = loaded.nodes;
+        state.rails = loaded.rails;
+        state.bridges = loaded.bridges;
+        state.routes = loaded.routes;
+        state.marbles = loaded.marbles;
+        state.predators = loaded.predators;
+        state.maxDanger = loaded.dangerThreshold;
+        state.targetMarbles = loaded.targetMarbles;
+        state.ambientDangerRate = loaded.ambientDangerRate;
+        refreshRailValidation();
+        return;
+      }
       if (layout && CM.pigments && typeof CM.pigments.createNodesFromLayout === "function") {
         state.nodes = CM.pigments.createNodesFromLayout(layout.pigmentNodes);
       }
@@ -346,9 +361,11 @@
           }
         }
         // Ambient level tension + active predator danger
-        const ambientRate = config.dangerActions && config.dangerActions.ambientRateByLevel
-          ? (config.dangerActions.ambientRateByLevel[state.currentLevel] || 2.0)
-          : 0;
+        const ambientRate = Number.isFinite(state.ambientDangerRate)
+          ? state.ambientDangerRate
+          : (config.dangerActions && config.dangerActions.ambientRateByLevel
+              ? (config.dangerActions.ambientRateByLevel[state.currentLevel] || 2.0)
+              : 0);
         let totalDangerDelta = ambientRate * dt;
         let activeEyeTriggered = false;
         if (CM.predators && Array.isArray(state.predators)) {
@@ -555,6 +572,7 @@
       getRoutes: () => (Array.isArray(state.routes) ? state.routes.map((r) => ({ ...r, bridgeIds: [...r.bridgeIds], blockedBridgeIds: [...r.blockedBridgeIds] })) : []),
       getMarbles: () => (Array.isArray(state.marbles) ? state.marbles.map((m) => ({ ...m })) : []),
       getPredators: () => (Array.isArray(state.predators) ? state.predators.map((e) => ({ ...e })) : []),
+      getLevelConfig: () => (state.levelConfig || null),
       launchMarbles: (speed) => {
         if (CM.marbles && Array.isArray(state.marbles)) {
           for (const m of state.marbles) {
