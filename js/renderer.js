@@ -9,7 +9,7 @@
    * the central play area clear and readable for rails, bridges, nodes, and
    * the micrometer in upcoming phases.
    */
-  function createRenderer(canvasManager, config) {
+  function createRenderer(canvasManager, config, puzzleLayout) {
     const {
       ctx,
       logicalWidth: W,
@@ -17,7 +17,11 @@
       worldBounds,
       playArea,
     } = canvasManager;
-    const zones = config.reservedZones;
+    const layout =
+      puzzleLayout ||
+      (typeof CM.createPuzzleLayout === "function"
+        ? CM.createPuzzleLayout(playArea)
+        : null);
     const P = config.palette;
 
     /* ---------------------------------------------------------------------- */
@@ -701,13 +705,315 @@
       ctx.restore();
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* Temporary puzzle layout marker renderers (reads pure data from layout) */
+    /* ---------------------------------------------------------------------- */
+
+    function drawMarkerTag(text, x, y, color) {
+      ctx.save();
+      ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function drawRailMarkers(rails) {
+      ctx.save();
+      for (const rail of rails) {
+        // Outer dashed corridor
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.24)";
+        ctx.lineWidth = rail.width;
+        ctx.lineCap = "butt";
+        ctx.beginPath();
+        ctx.moveTo(rail.x1, rail.y1);
+        ctx.lineTo(rail.x2, rail.y2);
+        ctx.stroke();
+
+        // Crisp rail centerline guide
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = P.markerRail;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rail.x1, rail.y1);
+        ctx.lineTo(rail.x2, rail.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rail edge guide lines
+        const isHorizontal = rail.y1 === rail.y2;
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.56)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        if (isHorizontal) {
+          const half = rail.width / 2;
+          ctx.moveTo(rail.x1, rail.y1 - half);
+          ctx.lineTo(rail.x2, rail.y2 - half);
+          ctx.moveTo(rail.x1, rail.y1 + half);
+          ctx.lineTo(rail.x2, rail.y2 + half);
+        } else {
+          const half = rail.width / 2;
+          ctx.moveTo(rail.x1 - half, rail.y1);
+          ctx.lineTo(rail.x2 - half, rail.y2);
+          ctx.moveTo(rail.x1 + half, rail.y1);
+          ctx.lineTo(rail.x2 + half, rail.y2);
+        }
+        ctx.stroke();
+
+        // Label above/beside rail
+        const midX = (rail.x1 + rail.x2) / 2;
+        const midY = (rail.y1 + rail.y2) / 2;
+        drawMarkerTag(rail.label, midX, midY - rail.width / 2 - 7, "rgba(45, 212, 191, 0.85)");
+      }
+      ctx.restore();
+    }
+
+    function drawBridgeMarkers(bridges) {
+      ctx.save();
+      for (const bridge of bridges) {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
+        ctx.strokeStyle = P.markerBridge;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bridge.x, bridge.y, bridge.width, bridge.height, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle plank / hatch lines distinguishing narrow bridges from rails
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.52)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        if (bridge.orientation === "horizontal") {
+          for (let px = bridge.x + 14; px < bridge.x + bridge.width - 4; px += 14) {
+            ctx.moveTo(px, bridge.y + 2);
+            ctx.lineTo(px, bridge.y + bridge.height - 2);
+          }
+        } else {
+          for (let py = bridge.y + 14; py < bridge.y + bridge.height - 4; py += 14) {
+            ctx.moveTo(bridge.x + 2, py);
+            ctx.lineTo(bridge.x + bridge.width - 2, py);
+          }
+        }
+        ctx.stroke();
+
+        if (bridge.orientation === "horizontal") {
+          drawMarkerTag(bridge.label, bridge.x + bridge.width / 2, bridge.y - 7, P.markerBridge);
+        } else {
+          drawMarkerTag(bridge.label, bridge.x + bridge.width + 16, bridge.y + bridge.height / 2 + 4, P.markerBridge);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawPigmentNodeMarkers(nodes) {
+      ctx.save();
+      for (const node of nodes) {
+        const tint = P[node.tintKey] || P.markerNode;
+
+        // Soft outer halo
+        ctx.fillStyle = "rgba(10, 42, 37, 0.9)";
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dashed socket ring
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = tint;
+        ctx.lineWidth = 2.25;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Inner pigment preview dot
+        ctx.fillStyle = tint;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        drawMarkerTag(node.label, node.x, node.y + node.radius + 15, tint);
+      }
+      ctx.restore();
+    }
+
+    function drawMarbleStartMarkers(starts) {
+      ctx.save();
+      for (const start of starts) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.strokeStyle = P.markerStart;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(start.x, start.y, start.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner launch marble dot & rightward arrow hint
+        ctx.fillStyle = P.markerStart;
+        ctx.beginPath();
+        ctx.arc(start.x - 4, start.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = P.creamText;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(start.x + 5, start.y - 6);
+        ctx.lineTo(start.x + 12, start.y);
+        ctx.lineTo(start.x + 5, start.y + 6);
+        ctx.stroke();
+
+        drawMarkerTag(start.label, start.x, start.y - start.radius - 8, P.markerStart);
+      }
+      ctx.restore();
+    }
+
+    function drawDestinationMarkers(destinations) {
+      ctx.save();
+      for (const dest of destinations) {
+        ctx.fillStyle = "rgba(251, 191, 36, 0.14)";
+        ctx.strokeStyle = P.markerDest;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(dest.x, dest.y, dest.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Concentric target rings
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.arc(dest.x, dest.y, dest.radius * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = P.markerDest;
+        ctx.beginPath();
+        ctx.arc(dest.x, dest.y, dest.radius * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawMarkerTag(dest.label, dest.x, dest.y - dest.radius - 8, P.markerDest);
+      }
+      ctx.restore();
+    }
+
+    function drawPredatorEyeMarkers(eyes) {
+      ctx.save();
+      for (const eye of eyes) {
+        // Stylized almond eye silhouette
+        ctx.fillStyle = "rgba(251, 113, 133, 0.16)";
+        ctx.strokeStyle = P.markerEye;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(eye.x - eye.rx, eye.y);
+        ctx.quadraticCurveTo(eye.x, eye.y - eye.ry * 1.45, eye.x + eye.rx, eye.y);
+        ctx.quadraticCurveTo(eye.x, eye.y + eye.ry * 1.45, eye.x - eye.rx, eye.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Vertical slit pupil marker (static placeholder — no tracking AI yet)
+        ctx.fillStyle = P.markerEye;
+        ctx.beginPath();
+        ctx.ellipse(eye.x, eye.y, 4.5, eye.ry * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawMarkerTag(eye.label, eye.x, eye.y + eye.ry + 16, P.markerEye);
+      }
+      ctx.restore();
+    }
+
+    function drawMicrometerMarkers(micro) {
+      ctx.save();
+
+      // Dock container
+      ctx.fillStyle = P.zoneMicroTint;
+      ctx.strokeStyle = P.markerMicro;
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      ctx.roundRect(micro.x, micro.y, micro.width, micro.height, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sub-zones: readout, scale track, handle
+      const parts = [
+        { box: micro.readout, label: "READOUT" },
+        { box: micro.track, label: "MICROMETER TRACK" },
+        { box: micro.handle, label: "HANDLE" },
+      ];
+
+      ctx.setLineDash([6, 5]);
+      for (const part of parts) {
+        ctx.fillStyle = "rgba(255, 212, 92, 0.06)";
+        ctx.strokeStyle = "rgba(255, 212, 92, 0.45)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(part.box.x, part.box.y, part.box.width, part.box.height, 10);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Faint ruler tick placeholders inside the micrometer track zone
+      ctx.strokeStyle = "rgba(255, 212, 92, 0.34)";
+      ctx.lineWidth = 1.2;
+      const trackBottom = micro.track.y + micro.track.height - 6;
+      ctx.beginPath();
+      const step = 28;
+      for (let tx = micro.track.x + 14; tx <= micro.track.x + micro.track.width - 14; tx += step) {
+        const major = Math.round((tx - micro.track.x - 14) / step) % 5 === 0;
+        ctx.moveTo(tx, trackBottom);
+        ctx.lineTo(tx, trackBottom - (major ? 14 : 7));
+      }
+      ctx.stroke();
+
+      for (const part of parts) {
+        drawMarkerTag(
+          part.label,
+          part.box.x + part.box.width / 2,
+          part.box.y + part.box.height / 2 + 2,
+          "rgba(255, 212, 92, 0.8)"
+        );
+      }
+
+      ctx.restore();
+    }
+
+    function drawLayoutLegend(legend, networkArea) {
+      ctx.save();
+      const itemCount = legend.length;
+      const span = networkArea.width - 40;
+      const startX = networkArea.x + 20;
+      const y = networkArea.y + 20;
+      const step = span / itemCount;
+
+      ctx.font = "600 10px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < itemCount; i += 1) {
+        const item = legend[i];
+        const ix = startX + i * step;
+        const color = P[item.colorKey] || P.creamText;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(ix + 5, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255, 248, 232, 0.78)";
+        ctx.fillText(item.label, ix + 14, y + 0.5);
+      }
+
+      ctx.restore();
+    }
+
     /**
      * Renders the unobstructed central puzzle area with clean contrast and
-     * clearly reserved spaces for rails, bridges, nodes, and the micrometer.
+     * optional temporary markers driven strictly by puzzleLayout data.
      */
     function drawReservedPuzzleArea() {
       const { x, y, width, height, left, top, right, bottom, cornerRadius } = playArea;
-      const { board, rails, leftNodes, rightNodes, micrometer } = zones;
       const cell = config.gridCellSize;
 
       ctx.save();
@@ -715,7 +1021,7 @@
       // Calm translucent shadow halo separating the readable puzzle plane from the jungle
       ctx.shadowColor = P.playAreaGlow;
       ctx.shadowBlur = 22;
-      ctx.fillStyle = "rgba(7, 25, 21, 0.80)";
+      ctx.fillStyle = "rgba(7, 25, 21, 0.82)";
       ctx.beginPath();
       ctx.roundRect(x, y, width, height, cornerRadius);
       ctx.fill();
@@ -749,56 +1055,28 @@
       }
       ctx.stroke();
 
-      // Reserved upper board frame (rails, bridges, and nodes)
-      ctx.strokeStyle = P.zoneStroke;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(board.x, board.y, board.width, board.height, 16);
-      ctx.stroke();
+      if (layout) {
+        const net = layout.networkArea;
 
-      // Subtle rail/bridge central horizontal band tint
-      ctx.fillStyle = P.zoneRailTint;
-      ctx.beginPath();
-      ctx.roundRect(rails.x, rails.y, rails.width, rails.height, 14);
-      ctx.fill();
+        // Central network area boundary
+        ctx.strokeStyle = P.zoneStroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(net.x, net.y, net.width, net.height, 16);
+        ctx.stroke();
 
-      // Subtle dashed lane markers for left/right node anchors & rail/bridge center
-      ctx.save();
-      ctx.setLineDash([7, 7]);
-      ctx.strokeStyle = "rgba(45, 212, 191, 0.22)";
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.roundRect(rails.x, rails.y, rails.width, rails.height, 14);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(167, 224, 85, 0.22)";
-      ctx.beginPath();
-      ctx.roundRect(leftNodes.x, leftNodes.y, leftNodes.width, leftNodes.height, 12);
-      ctx.roundRect(rightNodes.x, rightNodes.y, rightNodes.width, rightNodes.height, 12);
-      ctx.stroke();
-      ctx.restore();
-
-      // Reserved lower micrometer dock band
-      ctx.fillStyle = P.zoneMicroTint;
-      ctx.strokeStyle = P.zoneMicroBorder;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(micrometer.x, micrometer.y, micrometer.width, micrometer.height, 14);
-      ctx.fill();
-      ctx.stroke();
-
-      // Subtle, unobtrusive reserve-space labels
-      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillStyle = P.zoneLabel;
-      ctx.textAlign = "center";
-      ctx.fillText("NODES", leftNodes.x + leftNodes.width / 2, leftNodes.y + 20);
-      ctx.fillText("NODES", rightNodes.x + rightNodes.width / 2, rightNodes.y + 20);
-      ctx.fillText("RESERVED: RAILS & BRIDGES", rails.x + rails.width / 2, rails.y + rails.height / 2 + 4);
-      ctx.fillText(
-        "RESERVED: MICROMETER DOCK",
-        micrometer.x + micrometer.width / 2,
-        micrometer.y + micrometer.height / 2 + 4
-      );
+        if (config.showLayoutMarkers) {
+          // Draw order: rails -> bridges -> nodes/starts/destinations -> eyes -> micrometer -> legend
+          drawRailMarkers(layout.rails);
+          drawBridgeMarkers(layout.bridges);
+          drawPigmentNodeMarkers(layout.pigmentNodes);
+          drawMarbleStartMarkers(layout.marbleStarts);
+          drawDestinationMarkers(layout.destinations);
+          drawPredatorEyeMarkers(layout.predatorEyes);
+          drawMicrometerMarkers(layout.micrometer);
+          drawLayoutLegend(layout.legend, net);
+        }
+      }
 
       // Corner coordinate indicators
       ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";

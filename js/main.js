@@ -10,10 +10,12 @@
     }
 
     const canvasManager = CM.createCanvasManager(canvasElement, CM.CONFIG);
-    const renderer = CM.createRenderer(canvasManager, CM.CONFIG);
+    const puzzleLayout = CM.createPuzzleLayout(CM.CONFIG.playArea);
+    const renderer = CM.createRenderer(canvasManager, CM.CONFIG, puzzleLayout);
     const game = CM.createGame(CM.CONFIG, canvasManager, renderer);
 
     // Expose a minimal handle for inspection or future phase integration
+    CM.layout = puzzleLayout;
     CM.instance = game;
     game.start();
   }

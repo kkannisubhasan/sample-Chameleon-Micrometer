@@ -12,16 +12,6 @@
   const PLAY_AREA_X = (LOGICAL_WIDTH - PLAY_AREA_WIDTH) / 2;   // 160
   const PLAY_AREA_Y = (LOGICAL_HEIGHT - PLAY_AREA_HEIGHT) / 2; // 80
 
-  // Reserved unobstructed regions inside the play area for upcoming puzzle phases
-  const ZONE_INSET = 24;
-  const INNER_X = PLAY_AREA_X + ZONE_INSET;                     // 184
-  const INNER_WIDTH = PLAY_AREA_WIDTH - ZONE_INSET * 2;         // 912
-  const BOARD_Y = PLAY_AREA_Y + ZONE_INSET;                     // 104
-  const BOARD_HEIGHT = 384;                                     // 104..488
-  const MICROMETER_GAP = 16;
-  const MICROMETER_Y = BOARD_Y + BOARD_HEIGHT + MICROMETER_GAP; // 504
-  const MICROMETER_HEIGHT = 112;                                // 504..616 (24px above bottom edge)
-
   CM.CONFIG = Object.freeze({
     title: "Chameleon Micrometer",
     logicalWidth: LOGICAL_WIDTH,
@@ -29,6 +19,7 @@
     gridCellSize: 80,
     maxDeltaSeconds: 0.05,
     ambientMoteCount: 30,
+    showLayoutMarkers: true,
     worldBounds: Object.freeze({
       x: 0,
       y: 0,
@@ -51,46 +42,6 @@
       centerX: PLAY_AREA_X + PLAY_AREA_WIDTH / 2,
       centerY: PLAY_AREA_Y + PLAY_AREA_HEIGHT / 2,
       cornerRadius: 26,
-    }),
-    reservedZones: Object.freeze({
-      board: Object.freeze({
-        x: INNER_X,
-        y: BOARD_Y,
-        width: INNER_WIDTH,
-        height: BOARD_HEIGHT,
-        left: INNER_X,
-        top: BOARD_Y,
-        right: INNER_X + INNER_WIDTH,
-        bottom: BOARD_Y + BOARD_HEIGHT,
-      }),
-      rails: Object.freeze({
-        x: INNER_X + 128,
-        y: BOARD_Y + 96,
-        width: INNER_WIDTH - 256,
-        height: 192,
-      }),
-      leftNodes: Object.freeze({
-        x: INNER_X + 16,
-        y: BOARD_Y + 28,
-        width: 96,
-        height: BOARD_HEIGHT - 56,
-      }),
-      rightNodes: Object.freeze({
-        x: INNER_X + INNER_WIDTH - 112,
-        y: BOARD_Y + 28,
-        width: 96,
-        height: BOARD_HEIGHT - 56,
-      }),
-      micrometer: Object.freeze({
-        x: INNER_X,
-        y: MICROMETER_Y,
-        width: INNER_WIDTH,
-        height: MICROMETER_HEIGHT,
-        left: INNER_X,
-        top: MICROMETER_Y,
-        right: INNER_X + INNER_WIDTH,
-        bottom: MICROMETER_Y + MICROMETER_HEIGHT,
-      }),
     }),
     screens: Object.freeze({
       TITLE: "title",
@@ -141,6 +92,17 @@
       zoneMicroTint: "rgba(255, 212, 92, 0.055)",
       zoneMicroBorder: "rgba(255, 212, 92, 0.32)",
       zoneLabel: "rgba(255, 248, 232, 0.42)",
+      markerStart: "#38bdf8",
+      markerDest: "#fbbf24",
+      markerNode: "#a7e055",
+      markerRail: "#2dd4bf",
+      markerBridge: "#fb923c",
+      markerEye: "#fb7185",
+      markerMicro: "#ffd45c",
+      nodeLime: "#a7e055",
+      nodeTeal: "#2dd4bf",
+      nodeCoral: "#ff6b6b",
+      nodeViolet: "#c084fc",
       creamText: "#fff8e8",
       creamMuted: "rgba(255, 248, 232, 0.72)",
     }),

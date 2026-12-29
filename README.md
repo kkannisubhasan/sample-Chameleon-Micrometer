@@ -1,6 +1,6 @@
 # Chameleon Micrometer
 
-Layered HTML5 Canvas jungle environment and gameplay shell built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries, build tools, or image dependencies.
+Single-screen puzzle layout and layered HTML5 Canvas jungle environment built with pure **HTML**, **CSS**, **Vanilla JavaScript**, and **HTML5 Canvas** — with zero external libraries, build tools, or image dependencies.
 
 ## Project Structure
 
@@ -10,9 +10,10 @@ sample-Chameleon-Micrometer/
 ├── css/
 │   └── style.css       # Colourful jungle palette tokens, responsive layout & UI styles
 ├── js/
-│   ├── config.js       # Logical world (1280x720), playArea (960x560), reserved zones & palette
+│   ├── config.js       # Logical world (1280x720), playArea (960x560), marker toggle & palette
+│   ├── layout.js       # Pure declarative puzzle layout data (zero drawing code)
 │   ├── canvas.js       # Responsive HiDPI scaling, centering transform, boundary & coordinate helpers
-│   ├── renderer.js     # 7-layer procedural jungle environment & reusable Canvas 2D primitives
+│   ├── renderer.js     # 7-layer procedural jungle environment & temporary zone marker renderers
 │   ├── ui.js           # Overlay visibility, button bindings & keyboard shortcuts
 │   ├── game.js         # State updates, separate update(dt) / render() loop & ResizeObserver
 │   └── main.js         # Bootstraps modules once the DOM is ready
@@ -35,26 +36,25 @@ python -m http.server 8000
 
 Then open `http://localhost:8000` in your browser.
 
-## Layered Jungle Environment
+## Puzzle Layout Zones (Pure Logical Coordinates)
 
-All visuals are rendered procedurally with reusable functions in `js/renderer.js` (`renderer.primitives`):
+All layout coordinates are computed proportionally from `playArea` (`960 × 560` inside `1280 × 720`) in `js/layout.js` with zero rendering logic, so resizing scales uniformly with no distortion:
 
-1. **Sky & sunbeams:** Vertical sunlit canopy wash, ambient chromatic light pools, and drifting volumetric sunbeams (`drawSunbeam`, `drawDappledLightSpot`).
-2. **Distant foliage:** Three atmospheric ridge layers with haze bands and distant palm silhouettes (`drawMistyRidge`, `drawSilhouettePalm`).
-3. **Midground branches & hanging vines:** Tapered curved boughs with bark highlights, fork twigs, and moss pads (`drawBranch`), plus swaying vines with paired leaves and curled tips (`drawHangingVine`) positioned outside the central puzzle area.
-4. **Ambient motes:** Deterministic drifting pollen/firefly particles updated inside `game.update(dt)`.
-5. **Readable central puzzle clearing:** Calm deep-emerald `960 × 560` play area with logical `80px` grid (`12 × 7`) and clearly reserved regions defined in `CM.CONFIG.reservedZones`:
-   - `board` (`x: 184, y: 104, w: 912, h: 384`) — upper deck for rails, bridges, and nodes.
-   - `rails` (`x: 312, y: 200, w: 656, h: 192`) — centered horizontal rail & bridge band.
-   - `leftNodes` / `rightNodes` (`96 × 328` each) — side node anchor lanes.
-   - `micrometer` (`x: 184, y: 504, w: 912, h: 112`) — unobstructed lower micrometer dock.
-6. **Foreground tropical framing & mascot:** Layered `drawPointedLeaf`, `drawMonsteraLeaf`, `drawPalmFrond`, `drawFernSprig`, and `drawBlossom` accents framing the edges, with the mascot chameleon perched on the outer lower-right branch during Stage view.
-7. **Subtle canopy lighting & boundary frame:** Dappled overhead glints, soft edge vignette, micrometer border motif, and logical world frame.
+- **Central network area (`networkArea`):** `x: 184, y: 104, w: 912, h: 384`.
+- **Marble start points (`marbleStarts`):** `S1` `(256, 200)` and `S2` `(256, 392)` (`r: 26`).
+- **Destinations (`destinations`):** `D1` `(1024, 200)` and `D2` `(1024, 392)` (`r: 28`).
+- **Pigment nodes (`pigmentNodes`):** `P1`–`P4` at `(448|832, 200|392)` (`r: 24`, tinted lime, teal, coral, violet).
+- **Rails (`rails`):** Horizontal corridors (`width: 28`) linking starts → pigment nodes → bridges → destinations (`R1`–`R6`).
+- **Narrow bridges (`bridges`):** Distinct narrower spans (`16px` thick) — `B1` & `B2` horizontal center spans plus vertical cross-bridge `B3`.
+- **Predator eyes (`predatorEyes`):** `E1` `(544, 296)` and `E2` `(736, 296)` watching the open pockets beside the central narrow bridges.
+- **Micrometer dock (`micrometer`):** `x: 184, y: 504, w: 912, h: 112` with dedicated `readout`, `track`, and `handle` sub-zones.
 
-## Verification & Known Limitations
+Toggle `CM.CONFIG.showLayoutMarkers` in `js/config.js` to show or hide the temporary blueprint markers and legend.
 
-- **Environment only:** No puzzle mechanics, rail/bridge placement, node logic, micrometer interactions, scoring, or levels are implemented yet.
-- **No audio, sprites, or persistence:** Zero external image or audio assets are used; everything is Canvas 2D primitives.
+## Known Limitations
+
+- **Layout & environment only:** No puzzle simulation, marble physics, colour mixing, bridge mechanics, predator eye tracking, scoring, or levels are implemented yet.
+- **No audio, sprites, or persistence:** Zero external image or audio assets are used.
 - **Fixed 16:9 world framing:** Non-16:9 viewports preserve aspect ratio with dark jungle letterbox/pillarbox margins around the `1280 × 720` world.
 - **Modern browser features required:** Relies on `CanvasRenderingContext2D.roundRect()`, `ResizeObserver` (with `window.resize` fallback), CSS `clamp()`, and `backdrop-filter`.
 - **Global namespace instead of ES modules:** Enables direct `file://` opening without a local server.
