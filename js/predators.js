@@ -28,6 +28,23 @@
     return LEVEL_TIMINGS[lvl] || LEVEL_TIMINGS[3];
   }
 
+  /**
+   * Unambiguous danger rule summary used by gameplay and HUD/testing:
+   * - Increases during PLAYING from active predator eyes (dangerRate * dt)
+   *   and gentle level-specific ambient tension.
+   * - Reduced by valid micrometer confirmation and marble delivery.
+   * - Paused in PAUSED; halted in MENU, LEVEL_COMPLETE, GAME_OVER, GAME_WON.
+   * - Failure triggers immediately when danger >= failureThreshold.
+   */
+  function getDangerZone(danger, thresholds) {
+    const t = thresholds || { caution: 35, warning: 70, failure: 100 };
+    const value = Number(danger) || 0;
+    if (value >= t.failure) return "failure";
+    if (value >= t.warning) return "warning";
+    if (value >= t.caution) return "caution";
+    return "safe";
+  }
+
   function createPredatorEye(spec, timingOverrides) {
     const input = spec || {};
     const timings = { ...getTimingForLevel(1), ...(timingOverrides || {}) };
@@ -225,6 +242,7 @@
     STATE: PREDATOR_STATE,
     LEVEL_TIMINGS,
     getTimingForLevel,
+    getDangerZone,
     createPredatorEye,
     createPredatorsFromLayout,
     updatePredators,

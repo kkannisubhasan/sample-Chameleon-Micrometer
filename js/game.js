@@ -207,7 +207,10 @@
       return setScreen(next);
     }
 
-    function triggerGameOver() {
+    function triggerGameOver(reason) {
+      state.failureReason = typeof reason === "string" && reason.trim()
+        ? reason.trim()
+        : "Predator danger threshold reached!";
       return setScreen(STATES.GAME_OVER);
     }
 
@@ -246,6 +249,11 @@
       }
       if (CM.routes && Array.isArray(state.routes)) {
         CM.routes.evaluateAllRoutes(state.routes, state.bridges);
+      }
+      // Valid confirmed calibration reduces danger explicitly
+      const reduceAmt = config.dangerActions ? config.dangerActions.reduceOnValidConfirm : 12;
+      if (reduceAmt > 0) {
+        manager.addDanger(-reduceAmt);
       }
       return state.confirmedCalibration;
     }
@@ -329,14 +337,34 @@
             bridges: state.bridges,
             destinations: layout.destinations,
           });
+          const prevDelivered = state.deliveredMarbles;
           const delivered = state.marbles.filter((m) => m.state === CM.MARBLE_STATE.DELIVERED).length;
           manager.setDeliveredMarbles(delivered);
+          if (delivered > prevDelivered) {
+            const deliveryBonus = config.dangerActions ? config.dangerActions.reduceOnMarbleDelivery : 20;
+            manager.addDanger(-deliveryBonus * (delivered - prevDelivered));
+          }
         }
+        // Ambient level tension + active predator danger
+        const ambientRate = config.dangerActions && config.dangerActions.ambientRateByLevel
+          ? (config.dangerActions.ambientRateByLevel[state.currentLevel] || 2.0)
+          : 0;
+        let totalDangerDelta = ambientRate * dt;
+        let activeEyeTriggered = false;
         if (CM.predators && Array.isArray(state.predators)) {
           const pRes = CM.predators.updatePredators(state.predators, dt);
-          if (pRes.dangerDelta > 0) {
-            manager.addDanger(pRes.dangerDelta);
-          }
+          totalDangerDelta += pRes.dangerDelta;
+          activeEyeTriggered = pRes.anyActive;
+        }
+        if (totalDangerDelta > 0) {
+          manager.addDanger(totalDangerDelta);
+        }
+        const failThreshold = config.dangerThresholds ? config.dangerThresholds.failure : state.maxDanger;
+        if (state.danger >= failThreshold) {
+          const reason = activeEyeTriggered
+            ? "Spotted by active predator eyes — danger reached failure threshold!"
+            : "Canopy tension peaked — danger reached failure threshold!";
+          triggerGameOver(reason);
         }
       }
       if (micrometer) {

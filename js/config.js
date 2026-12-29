@@ -21,6 +21,16 @@
     ambientMoteCount: 30,
     totalLevels: 3,
     maxDanger: 100,
+    dangerThresholds: Object.freeze({
+      caution: 35,
+      warning: 70,
+      failure: 100,
+    }),
+    dangerActions: Object.freeze({
+      reduceOnValidConfirm: 12,
+      reduceOnMarbleDelivery: 20,
+      ambientRateByLevel: Object.freeze({ 1: 1.5, 2: 2.5, 3: 3.5 }),
+    }),
     targetMarbles: 2,
     showLayoutMarkers: true,
     worldBounds: Object.freeze({

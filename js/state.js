@@ -92,6 +92,7 @@
       ambientTime: 0,       // Visual ambient time (advances in MENU and PLAYING)
       danger: 0,
       maxDanger,
+      failureReason: null,
       deliveredMarbles: 0,
       targetMarbles: defaultTargetMarbles,
       lastDeltaSeconds: 0,
@@ -175,6 +176,7 @@
       state.currentLevel = nextLevel;
       state.elapsedTime = 0;
       state.danger = 0;
+      state.failureReason = null;
       state.deliveredMarbles = 0;
       state.targetMarbles = defaultTargetMarbles;
       state.confirmCount = 0;
@@ -234,6 +236,7 @@
         elapsedSeconds: state.ambientTime, // backward-friendly alias for renderer
         danger: state.danger,
         maxDanger: state.maxDanger,
+        failureReason: state.failureReason,
         deliveredMarbles: state.deliveredMarbles,
         targetMarbles: state.targetMarbles,
         lastDeltaSeconds: state.lastDeltaSeconds,
